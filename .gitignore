@@ -1,0 +1,15 @@
+# Python / Jupyter
+__pycache__/
+*.py[cod]
+*.egg-info/
+.ipynb_checkpoints/
+
+# Datasets (keep large CSVs out of git)
+data/raw/*.csv
+data/processed/*
+!data/processed/.gitkeep
+
+# OS / Editor
+.DS_Store
+.vscode/
+.idea/
