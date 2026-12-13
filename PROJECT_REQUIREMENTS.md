@@ -37,3 +37,5 @@ Build a machine learning system that predicts whether a credit card transaction 
 - `jupyter`
 - `scikit-learn`
 - `joblib`
+- `xgboost`
+- `imbalanced-learn`
