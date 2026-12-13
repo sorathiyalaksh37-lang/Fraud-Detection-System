@@ -1,0 +1,4 @@
+Risk_Level,Fraud,Genuine,Total,Fraud_Percentage,Genuine_Percentage
+High Risk,10,0,10,100.0,0.0
+Low Risk,12,45306,45318,0.026479544551833708,99.97352045544817
+Medium Risk,54,14,68,79.41176470588235,20.588235294117645

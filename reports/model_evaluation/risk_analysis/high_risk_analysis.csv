@@ -1,0 +1,2 @@
+Risk_Level,Probability_Range,Total_Transactions,Genuine_FalsePositives,Fraud_TruePositives,Precision_Pct,Min_Probability,Median_Probability,Max_Probability,Recommended_Action
+High Risk,>= 0.75,10,0,10,100.0,0.8399254544296706,0.9267124384359922,0.992535245633781,Block transaction and flag for investigation

@@ -1,0 +1,2 @@
+Risk_Level,Probability_Range,Total_Transactions,Genuine,Fraud,Fraud_Rate_Pct,Min_Probability,Median_Probability,Max_Probability,Recommended_Action
+Medium Risk,0.15 to < 0.75,68,14,54,79.41176470588235,0.1955574938422617,0.4589530277323115,0.6915954125051545,"Additional verification (SMS OTP, security questions)"

@@ -1,0 +1,2 @@
+Risk_Level,Probability_Range,Total_Transactions,Genuine_TrueNegatives,Fraud_FalseNegatives,Fraud_Rate_Pct,Min_Probability,Median_Probability,Max_Probability,Recommended_Action
+Low Risk,< 0.15,45318,45306,12,0.026479544551833708,4.067792298818007e-08,0.00510750089272555,0.0714413796238763,Auto-approve (seamless customer experience)

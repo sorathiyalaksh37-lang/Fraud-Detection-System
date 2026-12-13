@@ -1,0 +1,4 @@
+Risk_Level,Total_Transactions,Fraud_Count,Genuine_Count,Fraud_Rate_Pct,Genuine_Rate_Pct
+Low Risk,45318,12,45306,0.026479544551833708,99.97352045544817
+Medium Risk,68,54,14,79.41176470588235,20.588235294117645
+High Risk,10,10,0,100.0,0.0

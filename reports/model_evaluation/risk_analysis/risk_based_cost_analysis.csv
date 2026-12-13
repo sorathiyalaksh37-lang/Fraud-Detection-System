@@ -1,0 +1,4 @@
+Risk_Level,Action,Total_Transactions,Fraud_Count,Genuine_Count,FN_Cost,FP_Cost,Verification_Cost,Total_Cost,Cost_Per_Txn
+Low Risk,Auto-approve,45318,12,45306,30000.0,0.0,0.0,30000.0,0.6619886137958427
+Medium Risk,Verification,68,54,14,0.0,0.0,340.0,340.0,5.0
+High Risk,Block,10,10,0,0.0,0.0,0.0,0.0,0.0
