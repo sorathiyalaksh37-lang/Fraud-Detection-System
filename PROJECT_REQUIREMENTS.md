@@ -39,3 +39,13 @@ Build a machine learning system that predicts whether a credit card transaction 
 - `joblib`
 - `xgboost`
 - `imbalanced-learn`
+
+## 7. Final Selected Model & Benchmark Results (Phase 6)
+- **Selected Model:** `Tuned XGBoost` (`artifacts/models/final_fraud_model.pkl`) using 30 original features (`Time`, `V1`–`V28`, `Amount`, unscaled).
+- **Locked Threshold:** `0.15` (`artifacts/final_model_config.json`), selected on validation data to minimize hypothetical business cost (`COST_FP=$50`, `COST_FN=$2,500`, `Precision >= 0.70`).
+- **Validation Performance (`45,396` rows, `76` fraud, `@ 0.15`):** Precision `0.8375`, Recall `0.8816`, F1 `0.8590`, ROC-AUC `0.9759`, PR-AUC `0.8801`, `FP = 13`, `FN = 9`.
+- **Untouched Test Performance (`56,746` rows, `95` fraud, `@ 0.15`):** Precision `0.8280`, Recall `0.8105`, F1 `0.8191`, ROC-AUC `0.9743`, PR-AUC `0.8186`, `FP = 16`, `FN = 18`, Brier Score `0.000428`.
+
+## 8. Limitations & Future Improvements
+- **Limitations:** Historical September 2013 European benchmark (~48 hours); anonymized PCA features (`V1`–`V28`); lacks cardholder/merchant velocity features; random stratified evaluation rather than temporal production drift testing; not production-ready without live cost calibration and monitoring.
+- **Future Improvements:** Chronological `Time`-based validation, SHAP explainability per alert, tiered step-up authentication (`0.15–0.50`) vs. block (`>= 0.50`), and FastAPI serving with drift monitoring.

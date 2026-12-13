@@ -1,6 +1,6 @@
 # Financial Fraud Detection System
 
-An end-to-end machine learning project for identifying potentially fraudulent credit card transactions on highly imbalanced financial transaction data.
+An end-to-end machine learning project for identifying potentially fraudulent credit card transactions on highly imbalanced financial transaction data (`0.167%` fraud after deduplication).
 
 ## Project Structure
 
@@ -14,15 +14,25 @@ An end-to-end machine learning project for identifying potentially fraudulent cr
 │   ├── 02_eda.ipynb
 │   ├── 03_data_preprocessing.ipynb
 │   ├── 04_feature_engineering.ipynb
-│   └── 05_model_development.ipynb
+│   ├── 05_model_development.ipynb
+│   └── 06_model_evaluation.ipynb
 ├── src/
 ├── artifacts/
 │   ├── models/
+│   │   └── final_fraud_model.pkl
 │   ├── scalers/
-│   └── model_metadata.json
+│   ├── model_metadata.json
+│   └── final_model_config.json
 ├── reports/
 │   ├── eda/
 │   │   └── eda_summary.md
+│   ├── model_evaluation/
+│   │   ├── final_evaluation_report.md
+│   │   ├── final_test_vs_validation_metrics.csv
+│   │   ├── business_cost_analysis.csv
+│   │   ├── calibration_comparison.csv
+│   │   ├── error_analysis_summary.csv
+│   │   └── plots/
 │   ├── model_comparison_supervised.csv
 │   ├── model_comparison_all.csv
 │   └── model_comparison_tuned.csv
@@ -36,12 +46,30 @@ An end-to-end machine learning project for identifying potentially fraudulent cr
 pip install pandas numpy matplotlib seaborn jupyter scikit-learn joblib xgboost imbalanced-learn
 ```
 
-Place the Kaggle Credit Card Fraud Detection dataset at `data/raw/creditcard.csv`, then open the notebooks under `notebooks/` in order.
+Place the Kaggle Credit Card Fraud Detection dataset at `data/raw/creditcard.csv`, then run the notebooks under `notebooks/` in order.
 
-## Current Progress
+## Final Model & Evaluation Summary (Phase 6)
+
+- **Selected Final Model:** `Tuned XGBoost` ([artifacts/models/final_fraud_model.pkl](artifacts/models/final_fraud_model.pkl)), trained on the 30 unscaled original features (`Time`, `V1`–`V28`, `Amount`).
+- **Locked Decision Threshold:** `0.15` ([artifacts/final_model_config.json](artifacts/final_model_config.json)), selected on validation data to minimize hypothetical business cost (`COST_FP=$50`, `COST_FN=$2,500`) with a `Precision >= 0.70` guardrail.
+
+| Partition | Threshold | Precision | Recall | F1-Score | ROC-AUC | PR-AUC | FP | FN |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Validation (`45,396` rows, `76` fraud)** | `0.15` | 0.8375 | 0.8816 | 0.8590 | 0.9759 | 0.8801 | 13 | 9 |
+| **Locked Test (`56,746` rows, `95` fraud)** | `0.15` | 0.8280 | 0.8105 | 0.8191 | 0.9743 | 0.8186 | 16 | 18 |
+| **Locked Test (`0.50` default reference)** | `0.50` | 0.9146 | 0.7895 | 0.8475 | 0.9743 | 0.8186 | 7 | 20 |
+
+> See [reports/model_evaluation/final_evaluation_report.md](reports/model_evaluation/final_evaluation_report.md) for confusion matrices, calibration curves, business cost analysis, error analysis, dataset limitations, and future improvements.
+
+## Limitations & Responsible Use
+- Built on a historical September 2013 European benchmark dataset (~48 hours) with anonymized PCA features (`V1`–`V28`) and no customer/merchant velocity signals.
+- Not production-ready out of the box: live banking deployment requires temporal validation, real bank cost calibration, SHAP explainability, and drift monitoring.
+
+## Project Phases
 
 - **Phase 1 — Business Understanding & Problem Definition:** Completed (see [PROJECT_REQUIREMENTS.md](PROJECT_REQUIREMENTS.md)).
-- **Phase 2 — Exploratory Data Analysis (EDA):** Completed (`notebooks/02_eda.ipynb` Steps 2.1–2.10; summary report in [reports/eda/eda_summary.md](reports/eda/eda_summary.md)).
-- **Phase 3 — Data Preprocessing:** Completed (`notebooks/03_data_preprocessing.ipynb` Steps 3.1–3.7: deduplication, `X`/`y` split, stratified 80/20 split, `StandardScaler` fit on train only, balanced class weights, and saved artifacts under `data/processed/`).
-- **Phase 4 — Feature Engineering:** Completed (`notebooks/04_feature_engineering.ipynb` Steps 4.1–4.7: `Amount_log`, `Time_day_sin`, `Time_day_cos`, correlation & mutual information analysis, and saved engineered datasets under `data/processed/`).
-- **Phase 5 — Model Development:** Completed (`notebooks/05_model_development.ipynb` Steps 5.1–5.12: 8 supervised baselines, SMOTE experiment, Isolation Forest, Local Outlier Factor, `RandomizedSearchCV` hyperparameter tuning, comparison CSVs in `reports/`, and serialized models/scalers/metadata in `artifacts/`).
+- **Phase 2 — Exploratory Data Analysis (EDA):** Completed (`notebooks/02_eda.ipynb`; summary in [reports/eda/eda_summary.md](reports/eda/eda_summary.md)).
+- **Phase 3 — Data Preprocessing:** Completed (`notebooks/03_data_preprocessing.ipynb`).
+- **Phase 4 — Feature Engineering:** Completed (`notebooks/04_feature_engineering.ipynb`).
+- **Phase 5 — Model Development:** Completed (`notebooks/05_model_development.ipynb`).
+- **Phase 6 — Model Evaluation & Threshold Optimization:** Completed (`notebooks/06_model_evaluation.ipynb`; full report in [reports/model_evaluation/final_evaluation_report.md](reports/model_evaluation/final_evaluation_report.md)).
