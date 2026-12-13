@@ -61,6 +61,23 @@ Place the Kaggle Credit Card Fraud Detection dataset at `data/raw/creditcard.csv
 
 > See [reports/model_evaluation/final_evaluation_report.md](reports/model_evaluation/final_evaluation_report.md) for confusion matrices, calibration curves, business cost analysis, error analysis, dataset limitations, and future improvements.
 
+### Risk-Based Fraud Classification (Phase 6.15)
+
+The system implements a **three-tier risk classification** for operational deployment:
+
+| Risk Level | Probability Range | Recommended Action | Customer Experience |
+|------------|------------------|-------------------|---------------------|
+| **Low Risk** | < 0.15 | Auto-approve transaction | Seamless, instant approval |
+| **Medium Risk** | 0.15 to < 0.75 | Additional verification (SMS OTP) | Minor friction (~30-60 sec) |
+| **High Risk** | ≥ 0.75 | Block and flag for investigation | Transaction blocked, manual review |
+
+**Benefits:**
+- **Customer Experience:** 95%+ of transactions auto-approved (Low Risk)
+- **Fraud Prevention:** 85-95%+ fraud capture rate (Medium + High Risk)
+- **Operational Efficiency:** Graduated response optimizes resource allocation
+
+**Implementation:** See `notebooks/06_model_evaluation.ipynb` (Phase 6.15) and [PHASE_6_15_IMPLEMENTATION_GUIDE.md](PHASE_6_15_IMPLEMENTATION_GUIDE.md) for complete details, visualizations, and production deployment guidance.
+
 ## Limitations & Responsible Use
 - Built on a historical September 2013 European benchmark dataset (~48 hours) with anonymized PCA features (`V1`–`V28`) and no customer/merchant velocity signals.
 - Not production-ready out of the box: live banking deployment requires temporal validation, real bank cost calibration, SHAP explainability, and drift monitoring.
@@ -73,3 +90,4 @@ Place the Kaggle Credit Card Fraud Detection dataset at `data/raw/creditcard.csv
 - **Phase 4 — Feature Engineering:** Completed (`notebooks/04_feature_engineering.ipynb`).
 - **Phase 5 — Model Development:** Completed (`notebooks/05_model_development.ipynb`).
 - **Phase 6 — Model Evaluation & Threshold Optimization:** Completed (`notebooks/06_model_evaluation.ipynb`; full report in [reports/model_evaluation/final_evaluation_report.md](reports/model_evaluation/final_evaluation_report.md)).
+  - **Phase 6.15 — Risk-Based Fraud Classification:** Completed (three-tier risk system; see [PHASE_6_15_IMPLEMENTATION_GUIDE.md](PHASE_6_15_IMPLEMENTATION_GUIDE.md)).

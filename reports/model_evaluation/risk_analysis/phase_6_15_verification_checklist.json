@@ -1,0 +1,106 @@
+{
+  "Phase 6.15 Execution Checklist": [
+    {
+      "step": "6.15.1",
+      "description": "Understanding Risk-Based Classification",
+      "cell_type": "markdown",
+      "verification": "Read and understand the theory"
+    },
+    {
+      "step": "6.15.2",
+      "description": "Create Risk Classification Function",
+      "cell_type": "code",
+      "verification": "Function classify_risk() created and tested"
+    },
+    {
+      "step": "6.15.3",
+      "description": "Generate Validation Risk Dataset",
+      "cell_type": "code",
+      "verification": "risk_df DataFrame created with correct columns"
+    },
+    {
+      "step": "6.15.4",
+      "description": "Risk Distribution Analysis",
+      "cell_type": "code",
+      "verification": "risk_dist_summary table shows ~95% Low Risk"
+    },
+    {
+      "step": "6.15.5",
+      "description": "Fraud vs Genuine Risk Analysis",
+      "cell_type": "code",
+      "verification": "risk_breakdown cross-tabulation created"
+    },
+    {
+      "step": "6.15.6",
+      "description": "Fraud Capture Analysis",
+      "cell_type": "code",
+      "verification": "fraud_capture_summary shows 85-95% in Medium+High"
+    },
+    {
+      "step": "6.15.7",
+      "description": "Risk-Level Precision and Fraud Rate",
+      "cell_type": "code",
+      "verification": "risk_metrics_df shows fraud rate per tier"
+    },
+    {
+      "step": "6.15.8",
+      "description": "Visualize Risk-Based Fraud Distribution",
+      "cell_type": "code",
+      "verification": "4-panel dashboard visualization created"
+    },
+    {
+      "step": "6.15.9",
+      "description": "Analyze Medium-Risk Transactions",
+      "cell_type": "code",
+      "verification": "medium_risk_df analysis complete"
+    },
+    {
+      "step": "6.15.10",
+      "description": "Analyze High-Risk Transactions",
+      "cell_type": "code",
+      "verification": "high_risk_df analysis complete"
+    },
+    {
+      "step": "6.15.11",
+      "description": "Analyze Low-Risk Transactions",
+      "cell_type": "code",
+      "verification": "low_risk_df false negative analysis complete"
+    },
+    {
+      "step": "6.15.12",
+      "description": "Risk-Based Business Cost Analysis",
+      "cell_type": "code",
+      "verification": "risk_cost_df with $50/$2500 costs calculated"
+    },
+    {
+      "step": "6.15.13",
+      "description": "Create Risk-Based Decision Function",
+      "cell_type": "code",
+      "verification": "make_fraud_decision() function created"
+    },
+    {
+      "step": "6.15.14",
+      "description": "Test Risk Classification Function",
+      "cell_type": "code",
+      "verification": "All boundary tests passed"
+    },
+    {
+      "step": "6.15.15",
+      "description": "Save Risk Analysis Reports",
+      "cell_type": "code",
+      "verification": "9 CSV reports saved to risk_analysis/"
+    },
+    {
+      "step": "6.15.16",
+      "description": "Final Risk Classification Summary",
+      "cell_type": "code",
+      "verification": "Complete summary report generated"
+    },
+    {
+      "step": "6.15.17",
+      "description": "Documentation Updates",
+      "cell_type": "markdown",
+      "verification": "Documentation update instructions provided"
+    }
+  ]
+}
