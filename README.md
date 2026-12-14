@@ -15,7 +15,8 @@ An end-to-end machine learning project for identifying potentially fraudulent cr
 │   ├── 03_data_preprocessing.ipynb
 │   ├── 04_feature_engineering.ipynb
 │   ├── 05_model_development.ipynb
-│   └── 06_model_evaluation.ipynb
+│   ├── 06_model_evaluation.ipynb
+│   └── 07_model_explainability.ipynb
 ├── src/
 ├── artifacts/
 │   ├── models/
@@ -32,6 +33,14 @@ An end-to-end machine learning project for identifying potentially fraudulent cr
 │   │   ├── business_cost_analysis.csv
 │   │   ├── calibration_comparison.csv
 │   │   ├── error_analysis_summary.csv
+│   │   ├── risk_analysis/
+│   │   └── plots/
+│   ├── shap_explainability/
+│   │   ├── shap_explainability_report.md
+│   │   ├── shap_global_importance.csv
+│   │   ├── shap_local_explanations.csv
+│   │   ├── fraud_case_investigation.csv
+│   │   ├── shap_values_validation.csv
 │   │   └── plots/
 │   ├── model_comparison_supervised.csv
 │   ├── model_comparison_all.csv
@@ -43,7 +52,7 @@ An end-to-end machine learning project for identifying potentially fraudulent cr
 ## Setup
 
 ```bash
-pip install pandas numpy matplotlib seaborn jupyter scikit-learn joblib xgboost imbalanced-learn
+pip install pandas numpy matplotlib seaborn jupyter scikit-learn joblib xgboost imbalanced-learn shap
 ```
 
 Place the Kaggle Credit Card Fraud Detection dataset at `data/raw/creditcard.csv`, then run the notebooks under `notebooks/` in order.
@@ -91,3 +100,4 @@ The system implements a **three-tier risk classification** for operational deplo
 - **Phase 5 — Model Development:** Completed (`notebooks/05_model_development.ipynb`).
 - **Phase 6 — Model Evaluation & Threshold Optimization:** Completed (`notebooks/06_model_evaluation.ipynb`; full report in [reports/model_evaluation/final_evaluation_report.md](reports/model_evaluation/final_evaluation_report.md)).
   - **Phase 6.15 — Risk-Based Fraud Classification:** Completed (three-tier risk system; see [PHASE_6_15_IMPLEMENTATION_GUIDE.md](PHASE_6_15_IMPLEMENTATION_GUIDE.md)).
+- **Phase 7 — Explainable AI (SHAP):** Completed (`notebooks/07_model_explainability.ipynb`; report in [reports/shap_explainability/shap_explainability_report.md](reports/shap_explainability/shap_explainability_report.md); see [PHASE_7_COMPLETION_SUMMARY.md](PHASE_7_COMPLETION_SUMMARY.md) and [PHASE_7_IMPLEMENTATION_GUIDE.md](PHASE_7_IMPLEMENTATION_GUIDE.md)). Top global drivers: `V14` (`20.04%`), `V4` (`12.89%`), `V12` (`12.03%`), `V10` (`8.57%`), and `V11` (`6.97%`).

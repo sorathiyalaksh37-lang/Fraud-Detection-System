@@ -39,6 +39,7 @@ Build a machine learning system that predicts whether a credit card transaction 
 - `joblib`
 - `xgboost`
 - `imbalanced-learn`
+- `shap`
 
 ## 7. Final Selected Model & Benchmark Results (Phase 6)
 - **Selected Model:** `Tuned XGBoost` (`artifacts/models/final_fraud_model.pkl`) using 30 original features (`Time`, `V1`–`V28`, `Amount`, unscaled).
@@ -46,6 +47,11 @@ Build a machine learning system that predicts whether a credit card transaction 
 - **Validation Performance (`45,396` rows, `76` fraud, `@ 0.15`):** Precision `0.8375`, Recall `0.8816`, F1 `0.8590`, ROC-AUC `0.9759`, PR-AUC `0.8801`, `FP = 13`, `FN = 9`.
 - **Untouched Test Performance (`56,746` rows, `95` fraud, `@ 0.15`):** Precision `0.8280`, Recall `0.8105`, F1 `0.8191`, ROC-AUC `0.9743`, PR-AUC `0.8186`, `FP = 16`, `FN = 18`, Brier Score `0.000428`.
 
-## 8. Limitations & Future Improvements
+## 8. Explainable AI Findings (Phase 7)
+- **Explainer:** Interventional probability-space `shap.TreeExplainer` (`100` genuine training background rows, `Base Value = 0.000123`) across all `45,396` validation rows (`max reconstruction error = 3.079e-07`).
+- **Top 5 Global Drivers (`60.51%` of mean `|SHAP|`):** `V14` (`20.04%`), `V4` (`12.89%`), `V12` (`12.03%`), `V10` (`8.57%`), and `V11` (`6.97%`).
+- **Case Investigation:** Caught frauds (`TP`) and false positives (`FP`) share the `V14`/`V12`/`V4`/`V10`/`V11` signature at high vs. moderate magnitudes, whereas the `9` missed validation frauds (`FN`) scored `<= 0.0046` without those PCA shifts.
+
+## 9. Limitations & Future Improvements
 - **Limitations:** Historical September 2013 European benchmark (~48 hours); anonymized PCA features (`V1`–`V28`); lacks cardholder/merchant velocity features; random stratified evaluation rather than temporal production drift testing; not production-ready without live cost calibration and monitoring.
-- **Future Improvements:** Chronological `Time`-based validation, SHAP explainability per alert, tiered step-up authentication (`0.15–0.50`) vs. block (`>= 0.50`), and FastAPI serving with drift monitoring.
+- **Future Improvements:** Chronological `Time`-based validation, FastAPI real-time scoring + per-request SHAP explanations, and drift/alert-rate monitoring.
