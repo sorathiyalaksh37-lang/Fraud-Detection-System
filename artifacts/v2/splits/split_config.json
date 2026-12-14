@@ -1,0 +1,111 @@
+{
+  "version": "v2",
+  "step": "8.5.2",
+  "random_seeds": {
+    "outer_split_seed": 42,
+    "inner_split_seed": 42,
+    "cv_split_seed": 42
+  },
+  "duplicate_handling": {
+    "raw_rows": 284807,
+    "exact_duplicates_removed": 1081,
+    "duplicates_removed_by_class": {
+      "0": 1062,
+      "1": 19
+    },
+    "clean_rows": 283726,
+    "feature_only_duplicates_remaining": 0,
+    "decision": "Drop 1,081 exact duplicate rows prior to splitting to eliminate duplicate leakage."
+  },
+  "features": {
+    "count": 30,
+    "names": [
+      "Time",
+      "V1",
+      "V2",
+      "V3",
+      "V4",
+      "V5",
+      "V6",
+      "V7",
+      "V8",
+      "V9",
+      "V10",
+      "V11",
+      "V12",
+      "V13",
+      "V14",
+      "V15",
+      "V16",
+      "V17",
+      "V18",
+      "V19",
+      "V20",
+      "V21",
+      "V22",
+      "V23",
+      "V24",
+      "V25",
+      "V26",
+      "V27",
+      "V28",
+      "Amount"
+    ],
+    "target": "Class"
+  },
+  "splits": {
+    "development_pool": {
+      "source_files": [
+        "data/processed/X_train.csv",
+        "data/processed/y_train.csv"
+      ],
+      "rows": 226980,
+      "genuine": 226602,
+      "fraud": 378,
+      "fraud_pct": 0.16653449643140364,
+      "purpose": "V2 model development, 5-fold Stratified CV, Optuna tuning, OOF threshold selection, final V2 refit"
+    },
+    "inner_train_reference": {
+      "rows": 181584,
+      "genuine": 181282,
+      "fraud": 302,
+      "fraud_pct": 0.16631421270596528
+    },
+    "inner_val_reference": {
+      "rows": 45396,
+      "genuine": 45320,
+      "fraud": 76,
+      "fraud_pct": 0.1674156313331571
+    },
+    "cv_strategy": {
+      "method": "StratifiedKFold",
+      "n_splits": 5,
+      "shuffle": true,
+      "random_state": 42,
+      "total_oof_frauds": 378
+    },
+    "locked_test_set": {
+      "source_files": [
+        "data/processed/X_test.csv",
+        "data/processed/y_test.csv"
+      ],
+      "rows": 56746,
+      "genuine": 56651,
+      "fraud": 95,
+      "fraud_pct": 0.16741268107003138,
+      "previously_evaluated": true,
+      "prior_evaluation_note": "Previously evaluated in Phase 6 (06_model_evaluation.ipynb) and Phase 8 (08_model_robustness.ipynb); V1 Tuned XGBoost @ 0.15 achieved PR-AUC=0.8186, ROC-AUC=0.9743, Precision=0.8280, Recall=0.8105. Reserved strictly for one final V1 vs. V2 controlled benchmark without tuning against it."
+    }
+  },
+  "verification": {
+    "dev_test_id_overlap": 0,
+    "dev_test_feature_hash_overlap": 0,
+    "inner_train_val_overlap": 0,
+    "existing_split_files_unmodified_sha256": {
+      "X_train.csv": "541557f30592c9c3c8f19fa80fe16b580d20df9fbac940e37eadd95a493d2d67",
+      "y_train.csv": "6b41680e15ec14640636d60cafb50d77e760bc2a09f949d4dd96d2b6d988cfc7",
+      "X_test.csv": "cccc075de8fb75871f75039e493636be1ec3658829ede7220f5514fb94d7fcc9",
+      "y_test.csv": "7f7ca8a50ed2a18467ec6d5d745d19756b6000d08932f2a1dd1f3b5590af695a"
+    }
+  }
+}

@@ -1,0 +1,9 @@
+Test_Category,Scenario,Expected,Observed,Passed,Detail
+Input Validation,Missing value (NaN in Amount),REJECTED,REJECTED,True,ValueError: Missing (NaN) values found in columns: ['Amount']
+Input Validation,Infinite value (inf in V14),REJECTED,REJECTED,True,ValueError: Infinite values found in columns: ['V14']
+Input Validation,Incorrect feature count (29 cols),REJECTED,REJECTED,True,"ValueError: Expected 30 features, received 29."
+Input Validation,Incorrect feature order (reversed),REJECTED,REJECTED,True,ValueError: Feature names or column order do not match expected model schema.
+Input Validation,Invalid data type (string Amount),REJECTED,REJECTED,True,TypeError: Non-numeric dtypes found in columns: ['Amount']
+Model Behavior,"Extreme valid Amount ($1,000,000)","FINITE_PROB_IN_[0,1]","FINITE_PROB_IN_[0,1]",True,orig_prob=0.000012 -> extreme_amt_prob=0.000009
+Model Behavior,"Unusual valid PCA values (V14=-5, V4=+5)","FINITE_PROB_IN_[0,1]","FINITE_PROB_IN_[0,1]",True,prob=0.007363 (reacts cleanly to PCA shift)
+Model Behavior,Duplicate transaction submission (stateless determinism),IDENTICAL_SCORES,IDENTICAL_SCORES,True,"p1=0.000012, p2=0.000012 (stateless; needs velocity check in prod)"

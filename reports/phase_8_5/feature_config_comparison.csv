@@ -1,0 +1,3 @@
+Configuration,Feature_Count,Added_Features,High_Corr_Pairs_gt_0_80,Amount_Max_Abs_Skew,Mean_Top10_CV5_MI,Phase5_XGB_Val_PRAUC,Phase5_RF_Val_PRAUC,Phase5_LR_Val_PRAUC,V2_Role
+original_30,30,None,0,14.393212212999096,0.0060342078936888605,0.8740317368812063,0.8721413740204939,0.8138795553354512,"Primary default (simpler, non-redundant, higher Phase 5 tree PR-AUC)"
+engineered_33,33,"Amount_log, Time_day_sin, Time_day_cos",0,0.15913383255449665,0.0060342078936888605,0.8711948942422938,0.8693641894497977,0.8138255787446212,Supported toggle (include_engineered=True) for controlled V2 CV benchmark

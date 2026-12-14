@@ -16,8 +16,10 @@ An end-to-end machine learning project for identifying potentially fraudulent cr
 │   ├── 04_feature_engineering.ipynb
 │   ├── 05_model_development.ipynb
 │   ├── 06_model_evaluation.ipynb
-│   └── 07_model_explainability.ipynb
+│   ├── 07_model_explainability.ipynb
+│   └── 08_model_robustness.ipynb
 ├── src/
+│   └── input_validator.py
 ├── artifacts/
 │   ├── models/
 │   │   └── final_fraud_model.pkl
@@ -41,6 +43,19 @@ An end-to-end machine learning project for identifying potentially fraudulent cr
 │   │   ├── shap_local_explanations.csv
 │   │   ├── fraud_case_investigation.csv
 │   │   ├── shap_values_validation.csv
+│   │   └── plots/
+│   ├── model_robustness/
+│   │   ├── phase_8_model_audit.md
+│   │   ├── data_limitations_and_drift_report.md
+│   │   ├── final_model_readiness_report.md
+│   │   ├── generalization_comparison.csv
+│   │   ├── cross_validation_results.csv
+│   │   ├── threshold_sensitivity.csv
+│   │   ├── false_positive_robustness_analysis.csv
+│   │   ├── false_negative_robustness_analysis.csv
+│   │   ├── input_robustness_test_results.csv
+│   │   ├── calibration_analysis.csv
+│   │   ├── minority_class_analysis.csv
 │   │   └── plots/
 │   ├── model_comparison_supervised.csv
 │   ├── model_comparison_all.csv
@@ -101,3 +116,4 @@ The system implements a **three-tier risk classification** for operational deplo
 - **Phase 6 — Model Evaluation & Threshold Optimization:** Completed (`notebooks/06_model_evaluation.ipynb`; full report in [reports/model_evaluation/final_evaluation_report.md](reports/model_evaluation/final_evaluation_report.md)).
   - **Phase 6.15 — Risk-Based Fraud Classification:** Completed (three-tier risk system; see [PHASE_6_15_IMPLEMENTATION_GUIDE.md](PHASE_6_15_IMPLEMENTATION_GUIDE.md)).
 - **Phase 7 — Explainable AI (SHAP):** Completed (`notebooks/07_model_explainability.ipynb`; report in [reports/shap_explainability/shap_explainability_report.md](reports/shap_explainability/shap_explainability_report.md); see [PHASE_7_COMPLETION_SUMMARY.md](PHASE_7_COMPLETION_SUMMARY.md) and [PHASE_7_IMPLEMENTATION_GUIDE.md](PHASE_7_IMPLEMENTATION_GUIDE.md)). Top global drivers: `V14` (`20.04%`), `V4` (`12.89%`), `V12` (`12.03%`), `V10` (`8.57%`), and `V11` (`6.97%`).
+- **Phase 8 — Model Robustness, Optimization & Readiness Assessment:** Completed (`notebooks/08_model_robustness.ipynb`; input validator in [src/input_validator.py](src/input_validator.py); readiness report in [reports/model_robustness/final_model_readiness_report.md](reports/model_robustness/final_model_readiness_report.md); summary in [PHASE_8_COMPLETION_SUMMARY.md](PHASE_8_COMPLETION_SUMMARY.md)). 5-fold CV PR-AUC `0.8497 ± 0.0342`, `8/8` input robustness tests passed, model & threshold config verified immutable.

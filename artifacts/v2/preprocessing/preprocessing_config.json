@@ -1,0 +1,123 @@
+{
+  "version": "v2",
+  "step": "8.5.3",
+  "module": "src/v2_preprocessing.py",
+  "random_state": 42,
+  "default_feature_config": "original_30",
+  "supported_feature_configs": {
+    "original_30": {
+      "include_engineered": false,
+      "feature_count": 30,
+      "features": [
+        "Time",
+        "V1",
+        "V2",
+        "V3",
+        "V4",
+        "V5",
+        "V6",
+        "V7",
+        "V8",
+        "V9",
+        "V10",
+        "V11",
+        "V12",
+        "V13",
+        "V14",
+        "V15",
+        "V16",
+        "V17",
+        "V18",
+        "V19",
+        "V20",
+        "V21",
+        "V22",
+        "V23",
+        "V24",
+        "V25",
+        "V26",
+        "V27",
+        "V28",
+        "Amount"
+      ]
+    },
+    "engineered_33": {
+      "include_engineered": true,
+      "feature_count": 33,
+      "features": [
+        "Time",
+        "V1",
+        "V2",
+        "V3",
+        "V4",
+        "V5",
+        "V6",
+        "V7",
+        "V8",
+        "V9",
+        "V10",
+        "V11",
+        "V12",
+        "V13",
+        "V14",
+        "V15",
+        "V16",
+        "V17",
+        "V18",
+        "V19",
+        "V20",
+        "V21",
+        "V22",
+        "V23",
+        "V24",
+        "V25",
+        "V26",
+        "V27",
+        "V28",
+        "Amount",
+        "Amount_log",
+        "Time_day_sin",
+        "Time_day_cos"
+      ],
+      "constants": {
+        "seconds_in_day": 86400
+      }
+    }
+  },
+  "scaling": {
+    "method": "StandardScaler",
+    "container": "sklearn.compose.ColumnTransformer(remainder='drop', verbose_feature_names_out=False)",
+    "output_format": "pandas",
+    "fit_scope": "training_fold_only",
+    "scale_for_linear_or_distance_models": true,
+    "scale_for_tree_models": false
+  },
+  "feature_selection": {
+    "enabled_by_default": false,
+    "optional_selector": "FoldMutualInfoSelector",
+    "score_func": "sklearn.feature_selection.mutual_info_classif",
+    "fit_scope": "training_fold_only",
+    "note": "Fitted inside Pipeline only when feature_selection_k is specified."
+  },
+  "resampling": {
+    "enabled_by_default": false,
+    "method": "SMOTE",
+    "container": "imblearn.pipeline.Pipeline",
+    "sampling_strategy": 0.5,
+    "k_neighbors": 5,
+    "fit_scope": "training_fold_only",
+    "note": "Resampling applied solely inside training folds; validation and test sets remain imbalanced."
+  },
+  "leakage_safeguards": {
+    "target_column_rejected_from_X": true,
+    "feature_engineering_stateless": true,
+    "stable_column_reordering": true,
+    "phase_1_to_8_artifacts_untouched": true
+  },
+  "library_versions": {
+    "scikit_learn": "1.5.2",
+    "imbalanced_learn": "0.14.2",
+    "pandas": "2.2.3",
+    "numpy": "2.5.5"
+  }
+}

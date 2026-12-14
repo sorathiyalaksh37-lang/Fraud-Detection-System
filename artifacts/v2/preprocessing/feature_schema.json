@@ -1,0 +1,524 @@
+{
+  "version": "v2",
+  "step": "8.5.3",
+  "target_column": "Class",
+  "target_excluded_from_features": true,
+  "configurations": {
+    "original_30": {
+      "feature_count": 30,
+      "feature_names": [
+        "Time",
+        "V1",
+        "V2",
+        "V3",
+        "V4",
+        "V5",
+        "V6",
+        "V7",
+        "V8",
+        "V9",
+        "V10",
+        "V11",
+        "V12",
+        "V13",
+        "V14",
+        "V15",
+        "V16",
+        "V17",
+        "V18",
+        "V19",
+        "V20",
+        "V21",
+        "V22",
+        "V23",
+        "V24",
+        "V25",
+        "V26",
+        "V27",
+        "V28",
+        "Amount"
+      ]
+    },
+    "engineered_33": {
+      "feature_count": 33,
+      "feature_names": [
+        "Time",
+        "V1",
+        "V2",
+        "V3",
+        "V4",
+        "V5",
+        "V6",
+        "V7",
+        "V8",
+        "V9",
+        "V10",
+        "V11",
+        "V12",
+        "V13",
+        "V14",
+        "V15",
+        "V16",
+        "V17",
+        "V18",
+        "V19",
+        "V20",
+        "V21",
+        "V22",
+        "V23",
+        "V24",
+        "V25",
+        "V26",
+        "V27",
+        "V28",
+        "Amount",
+        "Amount_log",
+        "Time_day_sin",
+        "Time_day_cos"
+      ],
+      "added_features": [
+        "Amount_log",
+        "Time_day_sin",
+        "Time_day_cos"
+      ]
+    }
+  },
+  "features": [
+    {
+      "position": 0,
+      "name": "Time",
+      "dtype": "float64",
+      "group": "raw_temporal",
+      "source": "creditcard.csv",
+      "formula": "Identity (seconds elapsed since first transaction)",
+      "in_original_30": true,
+      "in_engineered_33": true,
+      "constraints": {
+        "min": 0.0,
+        "nullable": false
+      }
+    },
+    {
+      "position": 1,
+      "name": "V1",
+      "dtype": "float64",
+      "group": "raw_pca",
+      "source": "creditcard.csv",
+      "formula": "Identity (anonymized PCA component)",
+      "in_original_30": true,
+      "in_engineered_33": true,
+      "constraints": {
+        "nullable": false
+      }
+    },
+    {
+      "position": 2,
+      "name": "V2",
+      "dtype": "float64",
+      "group": "raw_pca",
+      "source": "creditcard.csv",
+      "formula": "Identity (anonymized PCA component)",
+      "in_original_30": true,
+      "in_engineered_33": true,
+      "constraints": {
+        "nullable": false
+      }
+    },
+    {
+      "position": 3,
+      "name": "V3",
+      "dtype": "float64",
+      "group": "raw_pca",
+      "source": "creditcard.csv",
+      "formula": "Identity (anonymized PCA component)",
+      "in_original_30": true,
+      "in_engineered_33": true,
+      "constraints": {
+        "nullable": false
+      }
+    },
+    {
+      "position": 4,
+      "name": "V4",
+      "dtype": "float64",
+      "group": "raw_pca",
+      "source": "creditcard.csv",
+      "formula": "Identity (anonymized PCA component)",
+      "in_original_30": true,
+      "in_engineered_33": true,
+      "constraints": {
+        "nullable": false
+      }
+    },
+    {
+      "position": 5,
+      "name": "V5",
+      "dtype": "float64",
+      "group": "raw_pca",
+      "source": "creditcard.csv",
+      "formula": "Identity (anonymized PCA component)",
+      "in_original_30": true,
+      "in_engineered_33": true,
+      "constraints": {
+        "nullable": false
+      }
+    },
+    {
+      "position": 6,
+      "name": "V6",
+      "dtype": "float64",
+      "group": "raw_pca",
+      "source": "creditcard.csv",
+      "formula": "Identity (anonymized PCA component)",
+      "in_original_30": true,
+      "in_engineered_33": true,
+      "constraints": {
+        "nullable": false
+      }
+    },
+    {
+      "position": 7,
+      "name": "V7",
+      "dtype": "float64",
+      "group": "raw_pca",
+      "source": "creditcard.csv",
+      "formula": "Identity (anonymized PCA component)",
+      "in_original_30": true,
+      "in_engineered_33": true,
+      "constraints": {
+        "nullable": false
+      }
+    },
+    {
+      "position": 8,
+      "name": "V8",
+      "dtype": "float64",
+      "group": "raw_pca",
+      "source": "creditcard.csv",
+      "formula": "Identity (anonymized PCA component)",
+      "in_original_30": true,
+      "in_engineered_33": true,
+      "constraints": {
+        "nullable": false
+      }
+    },
+    {
+      "position": 9,
+      "name": "V9",
+      "dtype": "float64",
+      "group": "raw_pca",
+      "source": "creditcard.csv",
+      "formula": "Identity (anonymized PCA component)",
+      "in_original_30": true,
+      "in_engineered_33": true,
+      "constraints": {
+        "nullable": false
+      }
+    },
+    {
+      "position": 10,
+      "name": "V10",
+      "dtype": "float64",
+      "group": "raw_pca",
+      "source": "creditcard.csv",
+      "formula": "Identity (anonymized PCA component)",
+      "in_original_30": true,
+      "in_engineered_33": true,
+      "constraints": {
+        "nullable": false
+      }
+    },
+    {
+      "position": 11,
+      "name": "V11",
+      "dtype": "float64",
+      "group": "raw_pca",
+      "source": "creditcard.csv",
+      "formula": "Identity (anonymized PCA component)",
+      "in_original_30": true,
+      "in_engineered_33": true,
+      "constraints": {
+        "nullable": false
+      }
+    },
+    {
+      "position": 12,
+      "name": "V12",
+      "dtype": "float64",
+      "group": "raw_pca",
+      "source": "creditcard.csv",
+      "formula": "Identity (anonymized PCA component)",
+      "in_original_30": true,
+      "in_engineered_33": true,
+      "constraints": {
+        "nullable": false
+      }
+    },
+    {
+      "position": 13,
+      "name": "V13",
+      "dtype": "float64",
+      "group": "raw_pca",
+      "source": "creditcard.csv",
+      "formula": "Identity (anonymized PCA component)",
+      "in_original_30": true,
+      "in_engineered_33": true,
+      "constraints": {
+        "nullable": false
+      }
+    },
+    {
+      "position": 14,
+      "name": "V14",
+      "dtype": "float64",
+      "group": "raw_pca",
+      "source": "creditcard.csv",
+      "formula": "Identity (anonymized PCA component)",
+      "in_original_30": true,
+      "in_engineered_33": true,
+      "constraints": {
+        "nullable": false
+      }
+    },
+    {
+      "position": 15,
+      "name": "V15",
+      "dtype": "float64",
+      "group": "raw_pca",
+      "source": "creditcard.csv",
+      "formula": "Identity (anonymized PCA component)",
+      "in_original_30": true,
+      "in_engineered_33": true,
+      "constraints": {
+        "nullable": false
+      }
+    },
+    {
+      "position": 16,
+      "name": "V16",
+      "dtype": "float64",
+      "group": "raw_pca",
+      "source": "creditcard.csv",
+      "formula": "Identity (anonymized PCA component)",
+      "in_original_30": true,
+      "in_engineered_33": true,
+      "constraints": {
+        "nullable": false
+      }
+    },
+    {
+      "position": 17,
+      "name": "V17",
+      "dtype": "float64",
+      "group": "raw_pca",
+      "source": "creditcard.csv",
+      "formula": "Identity (anonymized PCA component)",
+      "in_original_30": true,
+      "in_engineered_33": true,
+      "constraints": {
+        "nullable": false
+      }
+    },
+    {
+      "position": 18,
+      "name": "V18",
+      "dtype": "float64",
+      "group": "raw_pca",
+      "source": "creditcard.csv",
+      "formula": "Identity (anonymized PCA component)",
+      "in_original_30": true,
+      "in_engineered_33": true,
+      "constraints": {
+        "nullable": false
+      }
+    },
+    {
+      "position": 19,
+      "name": "V19",
+      "dtype": "float64",
+      "group": "raw_pca",
+      "source": "creditcard.csv",
+      "formula": "Identity (anonymized PCA component)",
+      "in_original_30": true,
+      "in_engineered_33": true,
+      "constraints": {
+        "nullable": false
+      }
+    },
+    {
+      "position": 20,
+      "name": "V20",
+      "dtype": "float64",
+      "group": "raw_pca",
+      "source": "creditcard.csv",
+      "formula": "Identity (anonymized PCA component)",
+      "in_original_30": true,
+      "in_engineered_33": true,
+      "constraints": {
+        "nullable": false
+      }
+    },
+    {
+      "position": 21,
+      "name": "V21",
+      "dtype": "float64",
+      "group": "raw_pca",
+      "source": "creditcard.csv",
+      "formula": "Identity (anonymized PCA component)",
+      "in_original_30": true,
+      "in_engineered_33": true,
+      "constraints": {
+        "nullable": false
+      }
+    },
+    {
+      "position": 22,
+      "name": "V22",
+      "dtype": "float64",
+      "group": "raw_pca",
+      "source": "creditcard.csv",
+      "formula": "Identity (anonymized PCA component)",
+      "in_original_30": true,
+      "in_engineered_33": true,
+      "constraints": {
+        "nullable": false
+      }
+    },
+    {
+      "position": 23,
+      "name": "V23",
+      "dtype": "float64",
+      "group": "raw_pca",
+      "source": "creditcard.csv",
+      "formula": "Identity (anonymized PCA component)",
+      "in_original_30": true,
+      "in_engineered_33": true,
+      "constraints": {
+        "nullable": false
+      }
+    },
+    {
+      "position": 24,
+      "name": "V24",
+      "dtype": "float64",
+      "group": "raw_pca",
+      "source": "creditcard.csv",
+      "formula": "Identity (anonymized PCA component)",
+      "in_original_30": true,
+      "in_engineered_33": true,
+      "constraints": {
+        "nullable": false
+      }
+    },
+    {
+      "position": 25,
+      "name": "V25",
+      "dtype": "float64",
+      "group": "raw_pca",
+      "source": "creditcard.csv",
+      "formula": "Identity (anonymized PCA component)",
+      "in_original_30": true,
+      "in_engineered_33": true,
+      "constraints": {
+        "nullable": false
+      }
+    },
+    {
+      "position": 26,
+      "name": "V26",
+      "dtype": "float64",
+      "group": "raw_pca",
+      "source": "creditcard.csv",
+      "formula": "Identity (anonymized PCA component)",
+      "in_original_30": true,
+      "in_engineered_33": true,
+      "constraints": {
+        "nullable": false
+      }
+    },
+    {
+      "position": 27,
+      "name": "V27",
+      "dtype": "float64",
+      "group": "raw_pca",
+      "source": "creditcard.csv",
+      "formula": "Identity (anonymized PCA component)",
+      "in_original_30": true,
+      "in_engineered_33": true,
+      "constraints": {
+        "nullable": false
+      }
+    },
+    {
+      "position": 28,
+      "name": "V28",
+      "dtype": "float64",
+      "group": "raw_pca",
+      "source": "creditcard.csv",
+      "formula": "Identity (anonymized PCA component)",
+      "in_original_30": true,
+      "in_engineered_33": true,
+      "constraints": {
+        "nullable": false
+      }
+    },
+    {
+      "position": 29,
+      "name": "Amount",
+      "dtype": "float64",
+      "group": "raw_monetary",
+      "source": "creditcard.csv",
+      "formula": "Identity (transaction amount)",
+      "in_original_30": true,
+      "in_engineered_33": true,
+      "constraints": {
+        "min": 0.0,
+        "nullable": false
+      }
+    },
+    {
+      "position": 30,
+      "name": "Amount_log",
+      "dtype": "float64",
+      "group": "engineered_monetary",
+      "source": "derived_from_Amount",
+      "formula": "np.log1p(Amount)",
+      "in_original_30": false,
+      "in_engineered_33": true,
+      "constraints": {
+        "min": 0.0,
+        "nullable": false
+      }
+    },
+    {
+      "position": 31,
+      "name": "Time_day_sin",
+      "dtype": "float64",
+      "group": "engineered_cyclical",
+      "source": "derived_from_Time",
+      "formula": "np.sin(2 * np.pi * ((Time % 86400) / 86400))",
+      "in_original_30": false,
+      "in_engineered_33": true,
+      "constraints": {
+        "min": -1.0,
+        "max": 1.0,
+        "nullable": false
+      }
+    },
+    {
+      "position": 32,
+      "name": "Time_day_cos",
+      "dtype": "float64",
+      "group": "engineered_cyclical",
+      "source": "derived_from_Time",
+      "formula": "np.cos(2 * np.pi * ((Time % 86400) / 86400))",
+      "in_original_30": false,
+      "in_engineered_33": true,
+      "constraints": {
+        "min": -1.0,
+        "max": 1.0,
+        "nullable": false
+      }
+    }
+  ]
+}

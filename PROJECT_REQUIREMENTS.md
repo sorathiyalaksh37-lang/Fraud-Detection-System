@@ -52,6 +52,12 @@ Build a machine learning system that predicts whether a credit card transaction 
 - **Top 5 Global Drivers (`60.51%` of mean `|SHAP|`):** `V14` (`20.04%`), `V4` (`12.89%`), `V12` (`12.03%`), `V10` (`8.57%`), and `V11` (`6.97%`).
 - **Case Investigation:** Caught frauds (`TP`) and false positives (`FP`) share the `V14`/`V12`/`V4`/`V10`/`V11` signature at high vs. moderate magnitudes, whereas the `9` missed validation frauds (`FN`) scored `<= 0.0046` without those PCA shifts.
 
-## 9. Limitations & Future Improvements
+## 9. Robustness & Readiness Assessment (Phase 8)
+- **Generalization (`@ 0.15`):** Train PR-AUC `1.0000` -> Validation `0.8801` -> Test `0.8186` (mild-to-moderate overfitting on `302` training positives; Precision stable `0.89 -> 0.84 -> 0.83`).
+- **5-Fold Stratified CV (`226,980` training pool):** PR-AUC `0.8497 ± 0.0342`, ROC-AUC `0.9821 ± 0.0065`, Recall `0.8439 ± 0.0430`, F1 `0.8176 ± 0.0412`.
+- **Input Validation & Calibration:** `8/8` input & behavior tests passed (`src/input_validator.py`); Validation `ECE = 0.000113`, `Brier = 0.000309`; Test `ECE = 0.000249`, `Brier = 0.000428`.
+- **Readiness Verdict:** Ready for FastAPI/portfolio prototype integration (`6` Pass, `3` Needs Improvement); not production-ready for unsupervised live banking without velocity features and drift monitoring.
+
+## 10. Limitations & Future Improvements
 - **Limitations:** Historical September 2013 European benchmark (~48 hours); anonymized PCA features (`V1`–`V28`); lacks cardholder/merchant velocity features; random stratified evaluation rather than temporal production drift testing; not production-ready without live cost calibration and monitoring.
 - **Future Improvements:** Chronological `Time`-based validation, FastAPI real-time scoring + per-request SHAP explanations, and drift/alert-rate monitoring.
