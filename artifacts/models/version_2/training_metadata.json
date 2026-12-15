@@ -1,0 +1,54 @@
+{
+  "version": "v2",
+  "step": "8.5.9",
+  "trained_at_utc": "2026-12-15T07:26:29.367353+00:00",
+  "training_dataset": {
+    "source_features": "data/processed/X_train.csv",
+    "source_target": "data/processed/y_train.csv",
+    "rows": 226980,
+    "raw_columns": 30,
+    "engineered_columns": 33,
+    "genuine_count": 226602,
+    "fraud_count": 378,
+    "fraud_rate_pct": 0.16653449643140364,
+    "imbalance_ratio": 599.4761904761905,
+    "test_set_used_in_training": false
+  },
+  "training_runtime": {
+    "fit_time_sec": 3.1101598749519326,
+    "n_trees": 350,
+    "total_tree_nodes": 21334,
+    "random_state": 42
+  },
+  "cross_validation_provenance": {
+    "five_fold_cv_mean_prauc": 0.8552984969473088,
+    "nested_5x3_cv_mean_prauc": 0.8471449120140737,
+    "nested_cv_mean_prauc": 0.8501052870634457,
+    "nested_cv_std_prauc": 0.03366800593299462,
+    "candidate_threshold": 0.5,
+    "threshold_note": "Selected using 5x3 Nested OOF analysis (Step 8.5.8); requires independent validation in Step 8.5.10 and is not production-approved."
+  },
+  "verification": {
+    "permitted_sample_rows": 1000,
+    "reload_max_abs_prob_diff": 0.0,
+    "shuffled_col_max_abs_prob_diff": 0.0,
+    "all_probs_finite_in_0_1": true,
+    "prob_min": 3.051836787456068e-08,
+    "prob_max": 0.9999964938438853,
+    "exact_33_feature_order_verified": true,
+    "v1_artifacts_unchanged": true
+  },
+  "artifacts_sha256": {
+    "final_lightgbm_model.pkl": "60cf9516ac8374a854d324cf5480cd3934a49929b88600ae59a79032861ce877",
+    "lightgbm_model_config.json": "9c33ae47b00af396e3ceb48890900c2fc0cbaca21ec2833cbad151d28eb402e6",
+    "feature_columns.json": "92600405140a347edba54729f16a404daddd7735871f0a6933ae627fc1ab9d73"
+  },
+  "model_size_kb": 1142.9560546875,
+  "library_versions": {
+    "lightgbm": "4.5.0",
+    "scikit_learn": "1.5.2",
+    "pandas": "2.2.3",
+    "numpy": "2.5.5",
+    "joblib": "1.4.2"
+  }
+}

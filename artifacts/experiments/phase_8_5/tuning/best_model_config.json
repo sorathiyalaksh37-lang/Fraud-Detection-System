@@ -1,0 +1,130 @@
+{
+  "version": "v2",
+  "step": "8.5.7",
+  "random_state": 42,
+  "feature_config": "engineered_33",
+  "include_engineered": true,
+  "primary_selected_model": "LightGBM",
+  "selection_note": "Selected strictly on 5-fold CV Mean PR-AUC, Train-CV overfitting reduction, and 5x3 Nested CV verification (no test set touched).",
+  "tuned_candidates": {
+    "XGBoost": {
+      "best_trial": 0,
+      "best_mean_cv_prauc": 0.8500491095078943,
+      "best_params": {
+        "n_estimators": 250,
+        "max_depth": 7,
+        "learning_rate": 0.06873020803429293,
+        "subsample": 0.8595304694689628,
+        "colsample_bytree": 0.6624074561769746,
+        "min_child_weight": 3,
+        "gamma": 0.11616722433639892,
+        "reg_alpha": 2.915443189153755,
+        "reg_lambda": 2.416482602989751,
+        "scale_pos_weight_mult": 0.737265320016441
+      }
+    },
+    "LightGBM": {
+      "best_trial": 11,
+      "best_mean_cv_prauc": 0.8552984969473088,
+      "best_params": {
+        "max_depth": 10,
+        "n_estimators": 350,
+        "num_leaves": 31,
+        "learning_rate": 0.11073035127589058,
+        "subsample": 0.8365967293600217,
+        "colsample_bytree": 0.8501648288953945,
+        "min_child_samples": 10,
+        "reg_alpha": 0.17218892943125436,
+        "reg_lambda": 2.2986973450219765
+      }
+    },
+    "Random Forest": {
+      "best_trial": 3,
+      "best_mean_cv_prauc": 0.8361208173842775,
+      "best_params": {
+        "n_estimators": 150,
+        "max_depth": 18,
+        "min_samples_split": 5,
+        "min_samples_leaf": 2,
+        "max_features": "sqrt",
+        "max_samples": 0.75,
+        "class_weight": "balanced_subsample"
+      }
+    }
+  },
+  "baseline_vs_tuned_summary": [
+    {
+      "Model": "XGBoost",
+      "Baseline_Mean_PRAUC": 0.839142544397762,
+      "Baseline_Std_PRAUC": 0.034956252292263,
+      "Baseline_Train_Val_Gap": 0.1500885519722708,
+      "Baseline_Total_FP": 111,
+      "Baseline_Total_FN": 60,
+      "Tuned_Mean_PRAUC": 0.8500491095078943,
+      "Tuned_Std_PRAUC": 0.034162133170157,
+      "Tuned_OOF_PRAUC": 0.8489366007922933,
+      "Tuned_Train_Val_Gap": 0.14994434068704188,
+      "Tuned_Mean_Precision": 0.8782888996589078,
+      "Tuned_Mean_Recall": 0.8386315789473684,
+      "Tuned_Mean_F1": 0.8568576669502097,
+      "Tuned_Total_FP": 45,
+      "Tuned_Total_FN": 61,
+      "Tuned_Fit_Time_5Folds_Sec": 5.866515583038563,
+      "Delta_Mean_PRAUC": 0.010906565110132216,
+      "Delta_Overfitting_Gap": -0.000144211285228929,
+      "Nested_CV_Mean_PRAUC": 0.8393569248330651,
+      "Nested_CV_Std_PRAUC": 0.0285259799221135,
+      "Nested_OOF_PRAUC": 0.8342370420529575
+    },
+    {
+      "Model": "LightGBM",
+      "Baseline_Mean_PRAUC": 0.8423809922442839,
+      "Baseline_Std_PRAUC": 0.0374750591535246,
+      "Baseline_Train_Val_Gap": 0.157081155538719,
+      "Baseline_Total_FP": 57,
+      "Baseline_Total_FN": 64,
+      "Tuned_Mean_PRAUC": 0.8552984969473088,
+      "Tuned_Std_PRAUC": 0.036400222986874675,
+      "Tuned_OOF_PRAUC": 0.8538475172543969,
+      "Tuned_Train_Val_Gap": 0.14470150305269125,
+      "Tuned_Mean_Precision": 0.9060635559459088,
+      "Tuned_Mean_Recall": 0.8333333333333334,
+      "Tuned_Mean_F1": 0.8675214120829269,
+      "Tuned_Total_FP": 33,
+      "Tuned_Total_FN": 63,
+      "Tuned_Fit_Time_5Folds_Sec": 14.887179666984593,
+      "Delta_Mean_PRAUC": 0.012917504703024885,
+      "Delta_Overfitting_Gap": -0.012379652486027737,
+      "Nested_CV_Mean_PRAUC": 0.8501052870634457,
+      "Nested_CV_Std_PRAUC": 0.03366800593299462,
+      "Nested_OOF_PRAUC": 0.8471449120140737
+    },
+    {
+      "Model": "Random Forest",
+      "Baseline_Mean_PRAUC": 0.8387219196955759,
+      "Baseline_Std_PRAUC": 0.0365238410578628,
+      "Baseline_Train_Val_Gap": 0.1555396417239018,
+      "Baseline_Total_FP": 26,
+      "Baseline_Total_FN": 79,
+      "Tuned_Mean_PRAUC": 0.8361208173842775,
+      "Tuned_Std_PRAUC": 0.03315341109472456,
+      "Tuned_OOF_PRAUC": 0.8340771455991838,
+      "Tuned_Train_Val_Gap": 0.15531833047768795,
+      "Tuned_Mean_Precision": 0.9245229434058956,
+      "Tuned_Mean_Recall": 0.7671228070175439,
+      "Tuned_Mean_F1": 0.8364687909820802,
+      "Tuned_Total_FP": 24,
+      "Tuned_Total_FN": 88,
+      "Tuned_Fit_Time_5Folds_Sec": 59.7010105009831,
+      "Delta_Mean_PRAUC": -0.0026011023112983978,
+      "Delta_Overfitting_Gap": -0.00022131124621385667,
+      "Nested_CV_Mean_PRAUC": NaN,
+      "Nested_CV_Std_PRAUC": NaN,
+      "Nested_OOF_PRAUC": NaN
+    }
+  ],
+  "original_30_tuned_cross_check": {
+    "xgboost_original_30_mean_prauc": 0.8451008980363323,
+    "lightgbm_original_30_mean_prauc": 0.8541857371478923
+  }
+}

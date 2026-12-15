@@ -1,0 +1,71 @@
+{
+  "version": "v2",
+  "step": "8.5.8",
+  "model_family": "LightGBM",
+  "feature_config": "engineered_33",
+  "include_engineered": true,
+  "optuna_trial": 11,
+  "frozen_hyperparameters": {
+    "max_depth": 10,
+    "n_estimators": 350,
+    "num_leaves": 31,
+    "learning_rate": 0.11073035127589058,
+    "subsample": 0.8365967293600217,
+    "colsample_bytree": 0.8501648288953945,
+    "min_child_samples": 10,
+    "reg_alpha": 0.17218892943125436,
+    "reg_lambda": 2.2986973450219765
+  },
+  "threshold_selection_method": "5x3 Nested OOF unbiased threshold sweep (corroborated by fixed Trial #11 5-fold OOF); minimize assumed operational cost subject to Precision >= 0.70.",
+  "evaluated_thresholds": [
+    0.05,
+    0.1,
+    0.15,
+    0.2,
+    0.3,
+    0.5,
+    0.75
+  ],
+  "selected_threshold": 0.5,
+  "corroborating_trial11_threshold": 0.2,
+  "assumed_cost_parameters": {
+    "cost_fp_usd": 50.0,
+    "cost_fn_usd": 2500.0,
+    "min_precision_constraint": 0.7,
+    "note": "Hypothetical operational cost assumptions for threshold trade-off comparison."
+  },
+  "threshold_independent_oof_metrics": {
+    "nested_5x3_oof_pr_auc": 0.8471449120140737,
+    "nested_5x3_oof_roc_auc": 0.9726709496813026,
+    "trial11_5fold_oof_pr_auc": 0.8538475172543969,
+    "trial11_5fold_oof_roc_auc": 0.9775751849652344
+  },
+  "selected_threshold_nested_oof_metrics": {
+    "tp": 319,
+    "fp": 70,
+    "tn": 226532,
+    "fn": 59,
+    "precision": 0.8200514138817481,
+    "recall": 0.843915343915344,
+    "f1": 0.8318122555410691,
+    "specificity": 0.9996910883399087,
+    "fpr": 0.0003089116600912613,
+    "fnr": 0.15608465608465608,
+    "assumed_total_cost_usd": 151000.0
+  },
+  "selected_threshold_trial11_oof_metrics": {
+    "tp": 319,
+    "fp": 46,
+    "tn": 226556,
+    "fn": 59,
+    "precision": 0.873972602739726,
+    "recall": 0.843915343915344,
+    "f1": 0.8586810228802153,
+    "specificity": 0.9997970009090829,
+    "fpr": 0.0002029990909171146,
+    "fnr": 0.15608465608465608,
+    "assumed_total_cost_usd": 149800.0
+  },
+  "oof_predictions_artifact": "artifacts/experiments/phase_8_5/tuning/tuned_lgbm_oof_predictions.csv",
+  "test_set_untouched": true
+}

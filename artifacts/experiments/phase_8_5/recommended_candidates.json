@@ -1,0 +1,31 @@
+{
+  "version": "v2",
+  "step": "8.5.6",
+  "selection_basis": "5-fold Stratified CV on 226,980 Development Pool (378 frauds), composite multi-criteria evaluation (PR-AUC, F1, Precision, Recall, Stability, FP/FN workload, Complexity)",
+  "primary_feature_config": "engineered_33",
+  "secondary_feature_config_check": "original_30",
+  "recommended_models": [
+    {
+      "model_family": "LightGBM",
+      "config_id": "lightgbm_engineered_33",
+      "mean_cv_prauc": 0.8423809922442839,
+      "rationale": "Highest 5-fold Mean PR-AUC (0.8424), highest OOF PR-AUC (0.8408), highest Mean ROC-AUC (0.9835), fast training (1.59s/fold); high Train-Val gap (+0.1571) motivates regularization tuning."
+    },
+    {
+      "model_family": "XGBoost",
+      "config_id": "xgboost_engineered_33",
+      "mean_cv_prauc": 0.839142544397762,
+      "rationale": "Second highest Mean PR-AUC (0.8391), lowest std among top trees (0.0350), highest tree Recall (0.8413), fastest tree training (1.09s/fold); regularization + scale_pos_weight tuning can cut FPs (111)."
+    },
+    {
+      "model_family": "Random Forest",
+      "config_id": "random_forest_engineered_33",
+      "mean_cv_prauc": 0.8387219196955759,
+      "rationale": "Highest Mean F1 (0.8499) and Precision (0.9215) with lowest FP workload (26 across 226,980 rows), competitive Mean PR-AUC (0.8387); depth/leaf/class-weight tuning justified."
+    }
+  ],
+  "excluded_from_tuning": [
+    "Logistic Regression (original_30 / engineered_33 / SMOTE): Mean PR-AUC ~0.738-0.741, Precision 0.06-0.11 with 2,883-5,483 FPs.",
+    "Fold MI k=25 feature selection: Lower PR-AUC (0.8292 vs 0.8333) and 13x slower."
+  ]
+}

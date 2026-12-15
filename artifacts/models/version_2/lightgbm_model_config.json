@@ -1,0 +1,30 @@
+{
+  "version": "v2",
+  "step": "8.5.9",
+  "model_name": "Version 2 Tuned LightGBM",
+  "model_family": "LightGBM",
+  "feature_config": "engineered_33",
+  "include_engineered": true,
+  "requires_scaling": false,
+  "optuna_trial": 11,
+  "source_best_config": "artifacts/experiments/phase_8_5/tuning/best_model_config.json",
+  "hyperparameters": {
+    "n_estimators": 350,
+    "max_depth": 10,
+    "num_leaves": 31,
+    "learning_rate": 0.11073035127589058,
+    "subsample": 0.8365967293600217,
+    "subsample_freq": 1,
+    "colsample_bytree": 0.8501648288953945,
+    "min_child_samples": 10,
+    "reg_alpha": 0.17218892943125436,
+    "reg_lambda": 2.2986973450219765,
+    "class_weight": "balanced",
+    "deterministic": true,
+    "random_state": 42
+  },
+  "candidate_threshold": 0.5,
+  "threshold_status": "candidate_selected_via_nested_oof_requires_independent_validation_not_production_approved",
+  "threshold_selection_source": "artifacts/experiments/phase_8_5/tuning/selected_threshold_config.json",
+  "artifact_path": "artifacts/models/version_2/final_lightgbm_model.pkl"
+}
