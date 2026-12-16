@@ -2,12 +2,12 @@
 # Tested with Python 3.13.9
 # Generated: 2024-12-16
 
-# Core ML Libraries (matching Phase 8.5 environment)
+# Core ML Libraries (compatible with Python 3.11)
 scikit-learn==1.5.2
 xgboost==2.1.2
 lightgbm==4.5.0
 pandas==2.2.3
-numpy==2.5.5
+numpy==1.26.4
 joblib==1.4.2
 
 # API Framework (Step 9.4)

@@ -1,15 +1,90 @@
-# Python / Jupyter
+# Python
 __pycache__/
 *.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
 *.egg-info/
-.ipynb_checkpoints/
+.installed.cfg
+*.egg
+MANIFEST
+*.log
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.venv
+venv/
+ENV/
+env/
 
-# Datasets (keep large CSVs out of git)
-data/raw/*.csv
-data/processed/*
-!data/processed/.gitkeep
-
-# OS / Editor
-.DS_Store
+# IDEs
 .vscode/
 .idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Node
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.npm
+.eslintcache
+
+# Frontend build
+frontend/dist/
+frontend/build/
+
+# Database files
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Docker
+.dockerignore
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Data files (large datasets)
+data/raw/*.csv
+data/processed/*.csv
+
+# Model artifacts are tracked
+# artifacts/ folder is intentionally included
+
+# Testing
+.pytest_cache/
+test-results/
+
+# Logs
+logs/
+*.log

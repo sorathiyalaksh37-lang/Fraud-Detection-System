@@ -28,17 +28,25 @@ def get_db_path() -> Path:
     Get the SQLite database path.
     
     Returns:
-        Path to the SQLite database file (backend/fraud_predictions.db)
+        Path to the SQLite database file
     """
     # Check if running in test mode
     if os.environ.get("TESTING") == "1":
         # Use in-memory database for tests
         return Path(":memory:")
     
-    project_root = get_project_root()
-    db_path = project_root / "backend" / "fraud_predictions.db"
+    # Check DATABASE_URL environment variable
+    db_url = os.environ.get("DATABASE_URL")
+    if db_url and db_url.startswith("sqlite:///"):
+        # Extract path from sqlite:/// URL (remove sqlite:/// prefix)
+        db_path_str = db_url.replace("sqlite:///", "")
+        db_path = Path(db_path_str)
+    else:
+        # Default to backend directory
+        project_root = get_project_root()
+        db_path = project_root / "backend" / "fraud_predictions.db"
     
-    # Ensure backend directory exists
+    # Ensure parent directory exists
     db_path.parent.mkdir(parents=True, exist_ok=True)
     
     return db_path
