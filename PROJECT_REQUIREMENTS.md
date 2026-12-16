@@ -39,6 +39,8 @@ Build a machine learning system that predicts whether a credit card transaction 
 - `joblib`
 - `xgboost`
 - `imbalanced-learn`
+- `lightgbm`
+- `optuna`
 - `shap`
 
 ## 7. Final Selected Model & Benchmark Results (Phase 6)
@@ -58,6 +60,15 @@ Build a machine learning system that predicts whether a credit card transaction 
 - **Input Validation & Calibration:** `8/8` input & behavior tests passed (`src/input_validator.py`); Validation `ECE = 0.000113`, `Brier = 0.000309`; Test `ECE = 0.000249`, `Brier = 0.000428`.
 - **Readiness Verdict:** Ready for FastAPI/portfolio prototype integration (`6` Pass, `3` Needs Improvement); not production-ready for unsupervised live banking without velocity features and drift monitoring.
 
-## 10. Limitations & Future Improvements
+## 10. Phase 8.5 – Version 2 Leakage-Safe Pipeline & Controlled Benchmark
+- **Reusable Pipeline (`src/v2_preprocessing.py`):** Encapsulates deterministic `engineered_33` feature engineering (`Amount_log`, `Time_day_sin`, `Time_day_cos`), `ColumnTransformer`, fold-safe `FoldMutualInfoSelector`, and `ImbPipeline` (`SMOTE`) strictly inside training folds.
+- **Model Development & Optimization:** 5-fold Stratified CV (`226,980` rows, `378` frauds) + Optuna + `5×3` Nested CV selected **Version 2 Tuned LightGBM (Trial #11, `engineered_33`)** with **5-fold CV PR-AUC `0.8553 ± 0.0364`** and **unbiased Nested CV PR-AUC `0.8501 ± 0.0337`** (`Nested OOF PR-AUC = 0.8471`). Candidate threshold `0.50` was chosen on Nested OOF (`Precision >= 0.70`, lowest assumed cost `$151,000` tied with `0.30` with `41.7%` fewer FPs).
+- **Controlled Historical Test Comparison (`56,746` rows, `95` frauds — previously inspected in Phases 6 & 8):**
+  - **V1 XGBoost (`30` features, `@ 0.15` locked):** `PR-AUC = 0.8186`, `ROC-AUC = 0.9743`, `Precision = 0.8280`, `Recall = 0.8105`, `F1 = 0.8191`, `TP=77, FP=16, FN=18`, assumed cost `$45,800`.
+  - **V2 LightGBM (`33` features, `@ 0.50` candidate):** `PR-AUC = 0.8252`, `ROC-AUC = 0.9764`, `Precision = 0.9367`, `Recall = 0.7789`, `F1 = 0.8506`, `TP=74, FP=5, FN=21`, assumed cost `$52,750`.
+  - **Paired Bootstrap (`n=2,000`, `seed=42`):** Only Precision (`+10.85 pp`, 95% CI `[+4.00 pp, +17.88 pp]`) excludes zero; `Δ PR-AUC` (`+0.0069 [-0.0081, +0.0238]`), `Δ F1`, and `Δ Cost` span zero due to the `95`-fraud sample size.
+- **Step 8.5.13 Final Selection & Registry (`artifacts/models/model_registry.json`):** Adopted dual-model retention—keeping Version 1 XGBoost (`@ 0.15`) as the Primary Reference & Fraud-Capture-Oriented Baseline and Version 2 LightGBM (`@ 0.50`) as the Alternative High-Precision Candidate; neither model is production-ready without the 12 pre-production validation gates in `reports/phase_8_5/NEXT_PHASE_ROADMAP.md` (see `reports/phase_8_5/FINAL_MODEL_SELECTION_REPORT.md` and `PHASE_8_5_COMPLETION_SUMMARY.md`).
+
+## 11. Limitations & Future Improvements
 - **Limitations:** Historical September 2013 European benchmark (~48 hours); anonymized PCA features (`V1`–`V28`); lacks cardholder/merchant velocity features; random stratified evaluation rather than temporal production drift testing; not production-ready without live cost calibration and monitoring.
 - **Future Improvements:** Chronological `Time`-based validation, FastAPI real-time scoring + per-request SHAP explanations, and drift/alert-rate monitoring.
