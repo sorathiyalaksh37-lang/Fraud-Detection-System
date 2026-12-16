@@ -102,7 +102,7 @@ An end-to-end machine learning project for identifying potentially fraudulent cr
 ## Setup
 
 ```bash
-pip install pandas numpy matplotlib seaborn jupyter scikit-learn joblib xgboost imbalanced-learn shap
+pip install pandas numpy matplotlib seaborn jupyter scikit-learn joblib xgboost lightgbm optuna imbalanced-learn shap
 ```
 
 Place the Kaggle Credit Card Fraud Detection dataset at `data/raw/creditcard.csv`, then run the notebooks under `notebooks/` in order.
