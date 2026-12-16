@@ -1,4 +1,4 @@
-# Backend Requirements for Fraud Detection System - Phase 9 Step 9.2
+# Backend Requirements for Fraud Detection System - Phase 9 Steps 9.2-9.4
 # Tested with Python 3.13.9
 # Generated: 2024-12-16
 
@@ -10,13 +10,15 @@ pandas==2.2.3
 numpy==2.5.5
 joblib==1.4.2
 
+# API Framework (Step 9.4)
+fastapi==0.104.1
+pydantic==2.5.0
+uvicorn[standard]==0.24.0
+sqlalchemy==2.0.23
+httpx==0.25.1
+python-multipart==0.0.6
+
 # Testing
 pytest==7.4.3
 pytest-cov==4.1.0
-
-# Future API dependencies (Step 9.3+)
-# fastapi==0.104.1
-# pydantic==2.5.0
-# uvicorn[standard]==0.24.0
-# sqlalchemy==2.0.23
-# httpx==0.25.1
+pytest-asyncio==0.21.1

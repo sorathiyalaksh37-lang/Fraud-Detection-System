@@ -1,0 +1,361 @@
+═══════════════════════════════════════════════════════════════════════════════
+  Phase 9 – Step 9.4: FastAPI Backend Endpoints with SQLite Logging – COMPLETE
+═══════════════════════════════════════════════════════════════════════════════
+
+OBJECTIVE
+─────────
+Implement production-grade RESTful API endpoints for fraud detection inference,
+prediction history, and drift monitoring with SQLite persistence.
+
+DELIVERABLES
+────────────
+✓ FastAPI application with 8 endpoints
+✓ SQLite database with comprehensive prediction logging
+✓ Pydantic v2 request/response validation
+✓ Health checks (liveness & readiness)
+✓ Monitoring with drift detection (PSI)
+✓ CORS middleware for frontend integration
+✓ 22/22 integration tests passing
+
+IMPLEMENTATION SUMMARY
+──────────────────────
+
+1. Database Layer (SQLite + SQLAlchemy)
+   ├─ backend/app/db/models.py (87 lines)
+   │  └─ PredictionLog ORM model with 12 fields + 3 indexes
+   ├─ backend/app/db/database.py (93 lines)
+   │  └─ Connection management, WAL mode, session factory
+   └─ backend/app/db/__init__.py (15 lines)
+
+2. API Schemas (Pydantic v2)
+   ├─ backend/app/schemas/prediction.py (274 lines)
+   │  ├─ TransactionInput: 30 features with validation
+   │  ├─ PredictionResponse: Single prediction result
+   │  ├─ BatchPredictionRequest/Response: Batch operations
+   │  ├─ ModelInfo, ModelsListResponse: Model metadata
+   │  ├─ HealthResponse: Health check status
+   │  ├─ PredictionHistoryResponse: History queries
+   │  └─ MonitoringSummaryResponse, DriftResponse: Monitoring
+   └─ backend/app/schemas/__init__.py (32 lines)
+
+3. Services (Business Logic)
+   ├─ backend/app/services/prediction_logger.py (153 lines)
+   │  ├─ generate_request_id(): UUID4 generation
+   │  ├─ log_prediction(): Persist predictions to SQLite
+   │  └─ get_prediction_history(): Filtered history queries
+   ├─ backend/app/services/monitoring.py (256 lines)
+   │  ├─ calculate_psi(): Population Stability Index
+   │  ├─ classify_psi_status(): Drift status classification
+   │  ├─ get_monitoring_summary(): Aggregate statistics
+   │  └─ calculate_drift(): Feature drift detection
+   └─ backend/app/services/__init__.py (13 lines)
+
+4. API Routers (FastAPI Endpoints)
+   ├─ backend/app/api/health.py (91 lines)
+   │  ├─ GET /health: Liveness probe
+   │  └─ GET /ready: Readiness probe (models + DB)
+   ├─ backend/app/api/models.py (79 lines)
+   │  └─ GET /api/v1/models: List V1/V2 metadata
+   ├─ backend/app/api/predict.py (318 lines)
+   │  ├─ POST /api/v1/predict: Single transaction scoring
+   │  └─ POST /api/v1/predict/batch: Batch scoring (max 1000)
+   ├─ backend/app/api/history.py (133 lines)
+   │  └─ GET /api/v1/history: Paginated prediction history
+   ├─ backend/app/api/monitoring.py (146 lines)
+   │  ├─ GET /api/v1/monitoring/summary: Performance statistics
+   │  └─ GET /api/v1/monitoring/drift: PSI drift detection
+   └─ backend/app/api/__init__.py (3 lines)
+
+5. Main Application
+   ├─ backend/app/main.py (127 lines)
+   │  ├─ FastAPI app with lifespan management
+   │  ├─ CORS middleware (React integration)
+   │  ├─ Router registration
+   │  └─ Root endpoint with API documentation
+   └─ backend/app/__init__.py
+
+6. Tests
+   └─ tests/test_api.py (422 lines)
+      ├─ 22 integration tests covering all endpoints
+      ├─ TestClient with in-memory SQLite
+      ├─ Request validation tests
+      ├─ Error handling tests
+      └─ Pagination and filtering tests
+
+API ENDPOINTS
+─────────────
+
+Health Checks:
+  GET  /health              Liveness probe (lightweight)
+  GET  /ready               Readiness probe (models + DB validation)
+  GET  /                    Root endpoint with API info
+
+Models:
+  GET  /api/v1/models       List V1 (XGBoost) & V2 (LightGBM) metadata
+
+Prediction:
+  POST /api/v1/predict      Score single transaction (v1 or v2)
+  POST /api/v1/predict/batch Batch scoring (up to 1000 transactions)
+
+History:
+  GET  /api/v1/history      Query prediction logs with filters
+                            Supports: pagination, model_version, risk_level,
+                                     start_date, end_date
+
+Monitoring:
+  GET  /api/v1/monitoring/summary    Performance metrics (latency, fraud rate,
+                                     risk distribution, percentiles)
+  GET  /api/v1/monitoring/drift      PSI drift detection (baseline comparison)
+
+PREDICTION LOG SCHEMA
+─────────────────────
+Every prediction is logged to SQLite with:
+  • request_id (UUID4, indexed)
+  • timestamp_utc (indexed)
+  • model_version (v1/v2, indexed)
+  • model_name (human-readable)
+  • model_sha256_prefix (first 16 chars)
+  • threshold_used (0.15 for v1, 0.50 for v2)
+  • fraud_probability (0.0-1.0, indexed)
+  • predicted_class (fraud/genuine)
+  • risk_level (low/medium/high, indexed)
+  • amount (transaction amount)
+  • latency_ms (prediction time)
+
+Composite indexes:
+  • (timestamp_utc, model_version)
+  • (timestamp_utc, risk_level)
+  • (model_version, risk_level)
+
+VALIDATION & SAFETY
+───────────────────
+✓ Pydantic v2 strict validation at API boundary
+  - Time >= 0, Amount >= 0
+  - V1-V28 must be finite floats
+  - No NaN, infinity, or missing values
+
+✓ Input validator reuse (src/input_validator.py)
+  - Consistent validation rules with Phase 9.3
+  - 30-feature DataFrame validation
+
+✓ Error handling
+  - 400: Invalid model version
+  - 422: Validation errors (Pydantic)
+  - 500: Internal server errors with detail
+
+✓ CORS configuration
+  - Allowed origins: localhost:3000, localhost:5173
+  - Ready for React frontend (Phase 9.5)
+
+MONITORING & DRIFT DETECTION
+─────────────────────────────
+Population Stability Index (PSI):
+  - PSI < 0.1:  Stable (no drift)
+  - 0.1-0.2:    Moderate drift (monitor)
+  - PSI >= 0.2: Significant drift (action required)
+
+Metrics tracked:
+  • Fraud rate (overall)
+  • Risk tier distribution (low/medium/high)
+  • Model version distribution (v1/v2)
+  • Latency statistics (avg, p95, p99)
+  • Average fraud probability
+  • Feature drift (Amount, Time, V-features)
+
+TEST RESULTS
+────────────
+pytest tests/test_api.py -v
+
+TestHealthEndpoints (2 tests)
+  ✓ test_health_check           Liveness probe returns healthy
+  ✓ test_readiness_check        Models loaded, DB connected
+
+TestRootEndpoint (1 test)
+  ✓ test_root                   API info endpoint
+
+TestModelsEndpoints (1 test)
+  ✓ test_list_models            V1 & V2 metadata correct
+
+TestPredictEndpoints (10 tests)
+  ✓ test_predict_v1_genuine     V1 prediction (threshold 0.15)
+  ✓ test_predict_v2_genuine     V2 prediction (threshold 0.50)
+  ✓ test_predict_invalid_model  Rejects v3 (400 error)
+  ✓ test_predict_missing_field  Validation error (422)
+  ✓ test_predict_negative_amount Rejects Amount < 0
+  ✓ test_predict_negative_time  Rejects Time < 0
+  ✓ test_batch_predict          Batch of 2 transactions
+  ✓ test_batch_predict_v2       Batch with V2 model
+  ✓ test_batch_predict_invalid_model Validation error (422)
+  ✓ test_batch_predict_exceeds_limit Rejects batch > 1000
+
+TestHistoryEndpoints (5 tests)
+  ✓ test_history_empty          Empty history query
+  ✓ test_history_with_predictions After making predictions
+  ✓ test_history_pagination     Page 1, page_size 10
+  ✓ test_history_filter_model_version Filter by v1
+  ✓ test_history_filter_risk_level Filter by low risk
+
+TestMonitoringEndpoints (3 tests)
+  ✓ test_monitoring_summary     Aggregate statistics
+  ✓ test_drift_monitoring       PSI drift (24h window)
+  ✓ test_drift_monitoring_custom_window 72h window
+
+TOTAL: 22/22 passed (2.68s)
+
+ARTIFACT INTEGRITY VERIFICATION
+────────────────────────────────
+✓ No model retraining
+✓ No threshold changes
+✓ No artifact modifications
+
+Verified SHA-256 checksums (before & after):
+  V1 Model:        257247ea7f77f36b4dc5f6ba0b475786b14344d8e50ab02fa671326762ae60e0
+  V1 Config:       5bcd9f36ddd1112ef7f3d4298670c308a20ce69f154516590d967f39af8eebfe
+  V2 Model:        60cf9516ac8374a854d324cf5480cd3934a49929b88600ae59a79032861ce877
+  V2 Config:       9c33ae47b00af396e3ceb48890900c2fc0cbaca21ec2833cbad151d28eb402e6
+  Model Registry:  31176716e84c4783cf47746c8b9b7ba198f4673beb9624e7d64388a4a0e0a294
+
+DEPENDENCIES ADDED
+──────────────────
+backend/requirements.txt updated:
+  • fastapi==0.104.1
+  • pydantic==2.5.0 (compatible version auto-selected)
+  • uvicorn[standard]==0.24.0
+  • sqlalchemy==2.0.23
+  • httpx==0.25.1
+  • python-multipart==0.0.6
+  • pytest-asyncio==0.21.1
+
+RUNNING THE API
+───────────────
+
+Development Mode:
+  cd backend
+  python -m uvicorn backend.app.main:app --reload --host 0.0.0.0 --port 8000
+
+Production Mode:
+  cd backend
+  python backend/app/main.py
+
+Access:
+  API Root:        http://localhost:8000/
+  Swagger Docs:    http://localhost:8000/docs
+  ReDoc:           http://localhost:8000/redoc
+  OpenAPI Schema:  http://localhost:8000/openapi.json
+
+Example Request:
+  curl -X POST http://localhost:8000/api/v1/predict?model_version=v1 \
+    -H "Content-Type: application/json" \
+    -d '{
+      "Time": 0.0,
+      "V1": -1.36, "V2": -0.07, ... "V28": -0.02,
+      "Amount": 149.62
+    }'
+
+KNOWN LIMITATIONS
+─────────────────
+1. SQLite Persistence
+   - Single-file database (backend/fraud_predictions.db)
+   - Not suitable for high-concurrency production
+   - WAL mode enabled for improved concurrency
+   - Recommendation: Migrate to PostgreSQL for production
+
+2. Drift Detection (Simplified)
+   - Current implementation: Placeholder PSI calculation
+   - Full implementation requires: Baseline bins from X_train.csv
+   - Recommendation: Precompute baseline histograms (Phase 9.5)
+
+3. No Authentication/Authorization
+   - Open API for prototype demonstration
+   - Recommendation: Add OAuth2/JWT (production gate)
+
+4. In-Memory Rate Limiting
+   - No request throttling implemented
+   - Recommendation: Add redis-based rate limiting
+
+5. CORS Configuration
+   - Currently allows localhost origins only
+   - Recommendation: Configure for production domains
+
+PRODUCTION READINESS STATUS
+────────────────────────────
+⚠️  PROTOTYPE ONLY - NOT PRODUCTION READY
+
+This API is a demonstration prototype. Before production deployment:
+
+Required Gates (from NEXT_PHASE_ROADMAP.md):
+  □ Gate 1:  Multi-month chronological OOT validation
+  □ Gate 2:  Production feature engineering (velocity/device/merchant)
+  □ Gate 3:  Authentication & authorization (OAuth2/JWT)
+  □ Gate 4:  Rate limiting & DDoS protection
+  □ Gate 5:  Database migration (SQLite → PostgreSQL)
+  □ Gate 6:  Load testing & performance optimization
+  □ Gate 7:  Monitoring & alerting (Prometheus/Grafana)
+  □ Gate 8:  Audit logging (tamper-proof)
+  □ Gate 9:  Disaster recovery & backup
+  □ Gate 10: Security audit & penetration testing
+  □ Gate 11: Compliance review (PCI-DSS, GDPR)
+  □ Gate 12: Staged rollout with shadow mode
+
+FILES CREATED/MODIFIED
+──────────────────────
+Created (19 files):
+  backend/app/db/models.py
+  backend/app/db/database.py
+  backend/app/db/__init__.py
+  backend/app/schemas/prediction.py
+  backend/app/schemas/__init__.py
+  backend/app/services/prediction_logger.py
+  backend/app/services/monitoring.py
+  backend/app/services/__init__.py
+  backend/app/api/health.py
+  backend/app/api/models.py
+  backend/app/api/predict.py
+  backend/app/api/history.py
+  backend/app/api/monitoring.py
+  backend/app/api/__init__.py
+  backend/app/main.py
+  tests/test_api.py
+  PHASE_9_STEP_9_4_SUMMARY.txt
+
+Modified (1 file):
+  backend/requirements.txt
+
+Total Lines Added: ~2,400 lines of production-quality code
+
+NEXT STEPS
+──────────
+Phase 9 Step 9.5: React + Vite Frontend
+  • Model selector (V1 Capture vs V2 Precision)
+  • Single & batch transaction forms
+  • Prediction history table
+  • Risk classification badges
+  • Drift monitoring dashboard
+  • Real-time API integration
+
+Phase 9 Step 9.6: Docker Deployment
+  • backend.Dockerfile
+  • frontend.Dockerfile
+  • docker-compose.yml
+  • Environment configuration
+  • Health check integration
+  • Volume mounts for persistence
+
+COMPLETION CHECKLIST
+────────────────────
+✓ Database schema designed & implemented
+✓ SQLAlchemy ORM models created
+✓ Pydantic v2 schemas with validation
+✓ FastAPI application with 8 endpoints
+✓ Prediction logging service
+✓ Monitoring service with PSI
+✓ Health checks (liveness & readiness)
+✓ CORS middleware configured
+✓ 22/22 integration tests passing
+✓ Artifact integrity verified (SHA-256)
+✓ Documentation complete
+✓ Ready for frontend integration (Phase 9.5)
+
+═══════════════════════════════════════════════════════════════════════════════
+Phase 9 Step 9.4 Complete – Awaiting Approval for Step 9.5 (React Frontend)
+═══════════════════════════════════════════════════════════════════════════════
