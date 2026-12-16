@@ -1,0 +1,22 @@
+# Backend Requirements for Fraud Detection System - Phase 9 Step 9.2
+# Tested with Python 3.13.9
+# Generated: 2024-12-16
+
+# Core ML Libraries (matching Phase 8.5 environment)
+scikit-learn==1.5.2
+xgboost==2.1.2
+lightgbm==4.5.0
+pandas==2.2.3
+numpy==2.5.5
+joblib==1.4.2
+
+# Testing
+pytest==7.4.3
+pytest-cov==4.1.0
+
+# Future API dependencies (Step 9.3+)
+# fastapi==0.104.1
+# pydantic==2.5.0
+# uvicorn[standard]==0.24.0
+# sqlalchemy==2.0.23
+# httpx==0.25.1
