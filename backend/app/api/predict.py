@@ -15,7 +15,7 @@ from backend.app.schemas import (
     BatchPredictionResponse,
 )
 from backend.app.db.database import get_db
-from backend.app.ml.inference import predict_transaction
+from backend.app.ml.inference import predict_transaction, compare_models
 from backend.app.ml.model_registry import get_model_registry
 from backend.app.services.prediction_logger import log_prediction, generate_request_id
 
@@ -290,3 +290,116 @@ def predict_batch_transactions(
         avg_latency_ms=avg_latency,
         predictions=predictions
     )
+
+
+@router.post("/predict/compare")
+def compare_transaction_predictions(
+    transaction: TransactionInput,
+    db: Session = Depends(get_db)
+):
+    """
+    Compare predictions from both V1 and V2 models on the same transaction.
+    
+    Useful for understanding model disagreement and risk assessment differences.
+    
+    Args:
+        transaction: Transaction input with 30 features (Time, V1-V28, Amount)
+        db: Database session (injected)
+        
+    Returns:
+        Dictionary with:
+        - v1: V1 model prediction (threshold 0.15)
+        - v2: V2 model prediction (threshold 0.50)
+        - models_agree: Boolean (same classification)
+        - probability_difference: Absolute difference in fraud probabilities
+        - higher_risk_model: Which model predicts higher fraud probability
+        - comparison_timestamp: UTC timestamp
+        
+    Example:
+        POST /api/v1/predict/compare
+        {
+          "Time": 0.0,
+          "V1": -1.36, "V2": -0.07, ... "V28": -0.02,
+          "Amount": 149.62
+        }
+        
+        Response:
+        {
+          "v1": {
+            "model_version": "v1",
+            "fraud_probability": 0.0234,
+            "classification": "genuine",
+            "risk_tier": "low",
+            ...
+          },
+          "v2": {
+            "model_version": "v2",
+            "fraud_probability": 0.0145,
+            "classification": "genuine",
+            "risk_tier": "low",
+            ...
+          },
+          "models_agree": true,
+          "probability_difference": 0.0089,
+          "higher_risk_model": "v1",
+          "comparison_timestamp": "2024-12-16T12:00:00.000Z"
+        }
+    """
+    # Start timing
+    start_time = time.time()
+    
+    try:
+        # Convert Pydantic model to dict
+        transaction_dict = transaction.model_dump()
+        
+        # Compare models
+        result = compare_models(transaction_dict)
+        
+        # Calculate latency
+        latency_ms = (time.time() - start_time) * 1000
+        
+        # Log both predictions to database
+        registry = get_model_registry()
+        
+        for version in ["v1", "v2"]:
+            pred = result[version]
+            model_meta = registry.get_model_metadata(version)
+            request_id = f"compare_{generate_request_id()}_{version}"
+            
+            log_prediction(
+                db=db,
+                model_version=version,
+                model_name=pred["model_name"],
+                model_sha256=model_meta["sha256_model"],
+                threshold_used=pred["threshold_used"],
+                fraud_probability=pred["fraud_probability"],
+                predicted_class=pred["classification"],
+                risk_level=pred["risk_tier"],
+                amount=transaction.Amount,
+                latency_ms=latency_ms / 2,  # Split latency between models
+                request_id=request_id
+            )
+        
+        # Build response
+        response = {
+            "v1": result["v1"],
+            "v2": result["v2"],
+            "models_agree": result["models_agree"],
+            "probability_difference": result["probability_difference"],
+            "higher_risk_model": result["higher_risk_model"],
+            "comparison_timestamp": datetime.utcnow().isoformat() + "Z",
+            "total_latency_ms": latency_ms,
+            "amount": transaction.Amount
+        }
+        
+        return response
+        
+    except ValueError as e:
+        # Input validation error
+        raise HTTPException(status_code=422, detail=str(e))
+    except Exception as e:
+        # Unexpected error
+        raise HTTPException(
+            status_code=500,
+            detail=f"Comparison failed: {str(e)}"
+        )

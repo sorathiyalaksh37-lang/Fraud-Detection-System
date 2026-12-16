@@ -284,6 +284,39 @@ class TestPredictEndpoints:
         response = client.post("/api/v1/predict/batch", json=batch_request)
         # Pydantic validation returns 422 for exceeding max_length
         assert response.status_code == 422
+    
+    def test_predict_compare(self):
+        """Test model comparison endpoint."""
+        response = client.post(
+            "/api/v1/predict/compare",
+            json=SAMPLE_TRANSACTION
+        )
+        assert response.status_code == 200
+        
+        data = response.json()
+        assert "v1" in data
+        assert "v2" in data
+        assert "models_agree" in data
+        assert "probability_difference" in data
+        assert "higher_risk_model" in data
+        assert "comparison_timestamp" in data
+        
+        # Check V1 prediction
+        v1 = data["v1"]
+        assert v1["model_version"] == "v1"
+        assert v1["threshold_used"] == 0.15
+        assert 0 <= v1["fraud_probability"] <= 1
+        
+        # Check V2 prediction
+        v2 = data["v2"]
+        assert v2["model_version"] == "v2"
+        assert v2["threshold_used"] == 0.50
+        assert 0 <= v2["fraud_probability"] <= 1
+        
+        # Check comparison metrics
+        assert isinstance(data["models_agree"], bool)
+        assert data["probability_difference"] >= 0
+        assert data["higher_risk_model"] in ["v1", "v2"]
 
 
 class TestHistoryEndpoints:
