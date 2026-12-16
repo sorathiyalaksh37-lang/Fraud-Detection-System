@@ -12,8 +12,21 @@ from .model_registry import (
     ModelNotFoundError,
     ModelArtifactError,
 )
+from .inference import (
+    predict_transaction,
+    predict_batch,
+    get_prediction_details,
+    compare_models,
+    validate_inference_setup,
+    InferenceError,
+    InvalidInputError,
+    PredictionError,
+    InvalidProbabilityError,
+    RISK_TIERS,
+)
 
 __all__ = [
+    # Model Registry
     "ModelRegistry",
     "get_model_registry",
     "load_model_registry",
@@ -25,4 +38,15 @@ __all__ = [
     "ModelRegistryError",
     "ModelNotFoundError",
     "ModelArtifactError",
+    # Inference
+    "predict_transaction",
+    "predict_batch",
+    "get_prediction_details",
+    "compare_models",
+    "validate_inference_setup",
+    "InferenceError",
+    "InvalidInputError",
+    "PredictionError",
+    "InvalidProbabilityError",
+    "RISK_TIERS",
 ]
