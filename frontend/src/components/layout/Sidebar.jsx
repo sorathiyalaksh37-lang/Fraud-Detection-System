@@ -9,6 +9,7 @@ import {
   History,
   Activity,
   Shield,
+  HelpCircle,
 } from 'lucide-react';
 
 const navigation = [
@@ -19,6 +20,7 @@ const navigation = [
   { name: 'Model Comparison', href: '/compare', icon: GitCompare },
   { name: 'Transaction History', href: '/history', icon: History },
   { name: 'Monitoring', href: '/monitoring', icon: Activity },
+  { name: 'Help & Documentation', href: '/help', icon: HelpCircle },
 ];
 
 const Sidebar = ({ isOpen, onClose }) => {
@@ -40,11 +42,11 @@ const Sidebar = ({ isOpen, onClose }) => {
       >
         <div className="flex flex-col h-full">
           {/* Logo */}
-          <div className="flex items-center px-6 py-4 border-b border-navy-800">
-            <Shield className="w-8 h-8 text-primary-500" />
+          <div className="flex items-center px-6 py-5 border-b border-navy-800 bg-navy-950">
+            <Shield className="w-9 h-9 text-orange-500" />
             <div className="ml-3">
-              <h1 className="text-lg font-bold text-white">Fraud Detection</h1>
-              <p className="text-xs text-gray-400">System</p>
+              <h1 className="text-xl font-bold text-white tracking-tight">FraudGuard</h1>
+              <p className="text-xs text-gray-400 mt-0.5">Financial Fraud Detection</p>
             </div>
           </div>
 
@@ -70,9 +72,9 @@ const Sidebar = ({ isOpen, onClose }) => {
           </nav>
 
           {/* Footer */}
-          <div className="px-6 py-4 border-t border-navy-800">
-            <p className="text-xs text-gray-500">Phase 9.5 - Frontend</p>
-            <p className="text-xs text-gray-600 mt-1">v1.0.0</p>
+          <div className="px-6 py-4 border-t border-navy-800 bg-navy-950">
+            <p className="text-xs text-gray-500">Version 1.0.0</p>
+            <p className="text-xs text-gray-600 mt-1">© 2024 FraudGuard</p>
           </div>
         </div>
       </div>

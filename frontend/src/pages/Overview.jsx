@@ -1,5 +1,17 @@
 import React, { useEffect, useState } from 'react';
-import { Activity, Shield, AlertTriangle, CheckCircle, TrendingUp } from 'lucide-react';
+import {
+  Activity,
+  Shield,
+  AlertTriangle,
+  CheckCircle,
+  TrendingUp,
+  FileSearch,
+  Layers,
+  GitCompare,
+  RefreshCw,
+  ArrowRight,
+} from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import KPICard from '../components/dashboard/KPICard';
 import Card from '../components/common/Card';
 import LoadingSpinner from '../components/common/LoadingSpinner';
@@ -7,6 +19,7 @@ import ErrorMessage from '../components/common/ErrorMessage';
 import { getMonitoringSummary, getModels } from '../services/fraudApi';
 
 const Overview = () => {
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [summary, setSummary] = useState(null);
@@ -34,7 +47,11 @@ const Overview = () => {
   }, []);
 
   if (loading) {
-    return <LoadingSpinner text="Loading dashboard..." />;
+    return (
+      <div className="flex flex-col items-center justify-center h-96">
+        <LoadingSpinner size="large" text="Loading dashboard..." />
+      </div>
+    );
   }
 
   if (error) {
@@ -44,7 +61,11 @@ const Overview = () => {
   if (!summary) {
     return (
       <div className="text-center py-12">
-        <p className="text-gray-500">No data available</p>
+        <Activity className="w-16 h-16 text-gray-400 mx-auto mb-4" />
+        <p className="text-gray-500 text-lg">No data available</p>
+        <p className="text-gray-400 text-sm mt-2">
+          Make some predictions to see dashboard metrics
+        </p>
       </div>
     );
   }
@@ -55,6 +76,76 @@ const Overview = () => {
 
   return (
     <div className="space-y-6">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900 flex items-center">
+            <Shield className="w-8 h-8 text-orange-600 mr-3" />
+            FraudGuard Dashboard
+          </h1>
+          <p className="text-gray-600 mt-1">
+            Intelligent Financial Fraud Detection System
+          </p>
+        </div>
+        <button
+          onClick={fetchData}
+          className="flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
+        >
+          <RefreshCw className="w-4 h-4" />
+          Refresh
+        </button>
+      </div>
+
+      {/* Quick Actions */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <button
+          onClick={() => navigate('/predict')}
+          className="flex items-center justify-between p-4 bg-gradient-to-r from-blue-50 to-blue-100 border-2 border-blue-200 rounded-lg hover:from-blue-100 hover:to-blue-200 transition-all group"
+        >
+          <div className="flex items-center">
+            <div className="p-3 bg-blue-600 rounded-lg">
+              <FileSearch className="w-6 h-6 text-white" />
+            </div>
+            <div className="ml-4 text-left">
+              <h3 className="font-bold text-gray-900">Single Prediction</h3>
+              <p className="text-sm text-gray-600">Analyze one transaction</p>
+            </div>
+          </div>
+          <ArrowRight className="w-5 h-5 text-blue-600 group-hover:translate-x-1 transition-transform" />
+        </button>
+
+        <button
+          onClick={() => navigate('/batch')}
+          className="flex items-center justify-between p-4 bg-gradient-to-r from-green-50 to-green-100 border-2 border-green-200 rounded-lg hover:from-green-100 hover:to-green-200 transition-all group"
+        >
+          <div className="flex items-center">
+            <div className="p-3 bg-green-600 rounded-lg">
+              <Layers className="w-6 h-6 text-white" />
+            </div>
+            <div className="ml-4 text-left">
+              <h3 className="font-bold text-gray-900">Batch Prediction</h3>
+              <p className="text-sm text-gray-600">Upload CSV file</p>
+            </div>
+          </div>
+          <ArrowRight className="w-5 h-5 text-green-600 group-hover:translate-x-1 transition-transform" />
+        </button>
+
+        <button
+          onClick={() => navigate('/compare')}
+          className="flex items-center justify-between p-4 bg-gradient-to-r from-orange-50 to-orange-100 border-2 border-orange-200 rounded-lg hover:from-orange-100 hover:to-orange-200 transition-all group"
+        >
+          <div className="flex items-center">
+            <div className="p-3 bg-orange-600 rounded-lg">
+              <GitCompare className="w-6 h-6 text-white" />
+            </div>
+            <div className="ml-4 text-left">
+              <h3 className="font-bold text-gray-900">Model Comparison</h3>
+              <p className="text-sm text-gray-600">Compare V1 vs V2</p>
+            </div>
+          </div>
+          <ArrowRight className="w-5 h-5 text-orange-600 group-hover:translate-x-1 transition-transform" />
+        </button>
+      </div>
       {/* KPI Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <KPICard
