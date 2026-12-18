@@ -1,5 +1,3 @@
-import React from 'react';
-
 const KPICard = ({ title, value, subtitle, icon: Icon, trend, color = 'primary' }) => {
   const colorClasses = {
     primary: 'bg-primary-500 text-white',

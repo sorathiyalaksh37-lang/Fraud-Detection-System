@@ -1,575 +1,229 @@
-# Intelligent Financial Fraud Detection System
+# FraudGuard — Intelligent Financial Fraud Detection System
 
-A production-ready machine learning system for credit card fraud detection, featuring dual ML models (XGBoost and LightGBM), RESTful API, interactive web dashboard, and Docker deployment.
+[![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-REST%20API-009688.svg)](https://fastapi.tiangolo.com/)
+[![React](https://img.shields.io/badge/React-18.2%20%2B%20Vite-61DAFB.svg)](https://react.dev/)
+[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED.svg)](https://www.docker.com/)
+[![Tests](https://img.shields.io/badge/Pytest-104%20Passing-brightgreen.svg)](#testing--verification)
 
-[![Python](https://img.shields.io/badge/Python-3.11-blue.svg)](https://www.python.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.104-green.svg)](https://fastapi.tiangolo.com/)
-[![React](https://img.shields.io/badge/React-18.2-blue.svg)](https://reactjs.org/)
-[![Docker](https://img.shields.io/badge/Docker-Ready-blue.svg)](https://www.docker.com/)
-[![Tests](https://img.shields.io/badge/Tests-103%20Passing-brightgreen.svg)](#testing)
+An end-to-end machine learning fraud detection platform built on the European Credit Card Fraud Detection dataset. **FraudGuard** combines two audited ML models (**XGBoost V1** and **LightGBM Pipeline V2**), a FastAPI inference & SQLite audit backend, and a redesigned multi-page React dashboard with verified sample testing, model comparison, guided batch scoring, and honest drift telemetry.
 
----
-
-## 🎯 Overview
-
-This project implements an end-to-end fraud detection system with:
-
-- **Dual ML Models:** XGBoost (V1) for balanced performance, LightGBM (V2) for high precision
-- **FastAPI Backend:** 9 RESTful endpoints for predictions, history, and monitoring
-- **React Frontend:** Interactive dashboard with analytics, predictions, and model comparison
-- **Docker Deployment:** Fully containerized with Docker Compose
-- **Production Ready:** Health checks, logging, database persistence, and documentation
-
-**⚠️ Important:** This is a prototype system for demonstration and educational purposes. Not cleared for production banking deployment without additional validation, security hardening, and regulatory approval.
+> **Prototype Disclaimer:** FraudGuard is an engineering and ML evaluation prototype. Neither model is cleared for autonomous live banking decisions without chronological multi-month validation, security hardening, and compliance approval.
 
 ---
 
-## 📊 Dataset
+## Table of Contents
 
-**Source:** [Kaggle Credit Card Fraud Detection Dataset](https://www.kaggle.com/mlg-ulb/creditcardfraud)
-
-**Characteristics:**
-- 284,807 transactions (492 fraudulent, 0.17%)
-- 30 features: Time, V1-V28 (PCA-transformed), Amount
-- Highly imbalanced dataset requiring specialized techniques
-
-**Data Split:**
-- Training: 60% (170,884 transactions)
-- Validation: 20% (56,961 transactions)
-- Test: 20% (56,962 transactions)
+- [Key Features](#key-features)
+- [Model Registry & Benchmark Summary](#model-registry--benchmark-summary)
+- [System Architecture](#system-architecture)
+- [Repository Structure](#repository-structure)
+- [Quick Start](#quick-start)
+- [API Endpoints](#api-endpoints)
+- [Frontend Workflows](#frontend-workflows)
+- [Testing & Verification](#testing--verification)
+- [Documentation Index](#documentation-index)
 
 ---
 
-## 🤖 Models
+## Key Features
 
-### Version 1: XGBoost (Primary Model)
-
-**Purpose:** Balanced fraud detection with high recall  
-**Algorithm:** Tuned XGBoost Classifier  
-**Threshold:** 0.15 (optimized for fraud capture)  
-
-**Performance (Test Set):**
-- PR-AUC: 0.8186
-- Precision: 82.80%
-- Recall: 81.05%
-- F1-Score: 0.8191
-
-**Use Case:** Primary fraud-capture model, balanced precision/recall
-
-### Version 2: LightGBM (High-Precision Alternative)
-
-**Purpose:** Minimize false positives for high-stakes decisions  
-**Algorithm:** LightGBM in sklearn Pipeline with feature engineering  
-**Threshold:** 0.50 (optimized for precision)  
-
-**Performance (Test Set):**
-- PR-AUC: 0.8252
-- Precision: 93.67%
-- Recall: 77.89%
-- F1-Score: 0.8506
-
-**Use Case:** High-precision alternative when false positives are costly
-
-**Note:** These are historical test results, not guaranteed production performance.
+- **Dual Model Serving (Protected Artifacts):**
+  - **Version 1 (XGBoost):** Evaluates the 30 original features directly with locked threshold `0.15` (fraud-capture-oriented reference baseline).
+  - **Version 2 (LightGBM Pipeline):** Accepts the same 30 original inputs and generates 33 engineered features inside a leakage-safe scikit-learn `Pipeline` (`Hour_From_Start`, `Log_Amount`, `Is_Zero_Amount`) with candidate threshold `0.50` (false-alarm-reduction candidate).
+  - Both model artifacts and configs are verified via SHA-256 on startup and readiness checks (`/ready`).
+- **Two-Mode Single Prediction & Side-by-Side Comparison:**
+  - **Mode A (Verified Historical Samples):** Dynamically serves real anonymized rows from `data/processed/X_test.csv` via `GET /api/v1/samples` (with clear unconfigured-dataset handling and zero fabricated PCA values).
+  - **Mode B (Advanced 30-Feature Testing & CSV Row Import):** Logically grouped `Time`, `Amount`, and `V1`–`V28` inputs with tooltips and strict finite/non-negative validation.
+- **Guided 9-Step Bulk CSV Analysis:** Template download, column guide, client-side strict validation (`NaN`/`Infinity`/missing/negative checks, max `1,000` rows, order preserved, zero silent row drops), record preview, risk-tier breakdown, and CSV export.
+- **Audit Logging, Analytics & Honest Monitoring:**
+  - SQLite WAL-mode prediction history with search, multi-filter querying, CSV export, and per-record inspection modal.
+  - Real-time API usage analytics separated cleanly from offline dataset metrics.
+  - Population Stability Index (PSI) drift endpoint returning explicit states (`baseline_not_configured`, `insufficient_data`, `available`, `unavailable`) with zero placeholder PSI numbers.
 
 ---
 
-## 🏗️ Architecture
+## Model Registry & Benchmark Summary
 
-```
-┌─────────────────────────────────────────┐
-│   React Frontend (Port 3000)            │
-│   ├── Dashboard Overview                │
-│   ├── Fraud Analytics (6 charts)        │
-│   ├── Single/Batch Predictions          │
-│   ├── Model Comparison                  │
-│   ├── Transaction History                │
-│   └── Monitoring Dashboard              │
-└──────────────┬──────────────────────────┘
-               │ HTTP/REST API
-               ↓
-┌─────────────────────────────────────────┐
-│   FastAPI Backend (Port 8000)           │
-│   ├── Prediction Endpoints              │
-│   ├── Model Registry                    │
-│   ├── History & Monitoring              │
-│   └── Health Checks                     │
-└──────────────┬──────────────────────────┘
-               ↓
-┌──────────────────────┬──────────────────┐
-│   V1: XGBoost        │   V2: LightGBM   │
-│   Threshold: 0.15    │   Threshold: 0.50│
-└──────────────────────┴──────────────────┘
-               ↓
-        ┌──────────────┐
-        │   SQLite     │
-        │   Database   │
-        └──────────────┘
+Evaluated on the historical test split (`data/processed/X_test.csv`, `56,746` rows, `95` fraud cases) recorded in `artifacts/models/model_registry.json`:
+
+| Model | Features | Operating Threshold | PR-AUC | Precision | Recall | F1-Score | Confusion Counts (TP / FP / FN) | Role |
+|---|---|---:|---:|---:|---:|---:|---|---|
+| **V1 — XGBoost** | 30 original (`Time, V1..V28, Amount`) | `0.15` | `0.8186` | `82.80%` | `81.05%` | `0.8191` | `77 / 16 / 18` | Primary fraud-capture reference |
+| **V2 — LightGBM Pipeline** | 33 engineered (via `FraudFeatureEngineer`) | `0.50` | `0.8252` | `93.67%` | `77.89%` | `0.8506` | `74 / 5 / 21` | High-precision false-alarm reduction |
+
+Application-level risk tiers (independent of model binary thresholds): **Low** (`< 0.15`), **Medium** (`0.15` to `< 0.75`), **High** (`>= 0.75`).
+
+---
+
+## System Architecture
+
+```text
+┌──────────────────────────────────────────────────────────────────────┐
+│  React 18 + Vite + Tailwind CSS Frontend (FraudGuard UI)             │
+│  Overview · Single Check · Bulk Analysis · Compare · History · Help  │
+└────────────────────────────────┬─────────────────────────────────────┘
+                                 │ REST JSON (Axios)
+                                 ▼
+┌──────────────────────────────────────────────────────────────────────┐
+│  FastAPI Backend (:8000)                                             │
+│  ├── /api/v1/predict, /predict/batch, /predict/compare               │
+│  ├── /api/v1/samples (verified X_test rows) & /api/v1/models         │
+│  ├── /api/v1/history & /api/v1/monitoring/{summary,drift}            │
+│  └── /health, /ready (SHA-256 + memory load + SQLite verification)   │
+└───────────────┬────────────────────────────────┬─────────────────────┘
+                │                                │
+                ▼                                ▼
+┌───────────────────────────────┐  ┌───────────────────────────────────┐
+│  ML Registry & Inference      │  │  SQLite Audit Store (WAL mode)    │
+│  · V1 XGBoost (.pkl)          │  │  · prediction_logs table          │
+│  · V2 LightGBM Pipeline (.pkl)│  │  · timestamps, probs, thresholds  │
+└───────────────────────────────┘  └───────────────────────────────────┘
 ```
 
 ---
 
-## 🚀 Quick Start (Docker)
+## Repository Structure
 
-### Prerequisites
-
-- Docker Desktop installed and running
-- 4 GB RAM minimum
-- Ports 8000 and 3000 available
-
-### 1. Clone Repository
-
-```bash
-git clone https://github.com/yourusername/Fraud-Detection-System-2.git
-cd Fraud-Detection-System-2
-```
-
-### 2. Start Services
-
-```bash
-docker-compose up --build
-```
-
-This will:
-- Build backend and frontend containers
-- Start all services
-- Create persistent database volume
-
-### 3. Access Application
-
-- **Frontend:** http://localhost:3000
-- **Backend API:** http://localhost:8000
-- **API Docs:** http://localhost:8000/docs
-
-### 4. Stop Services
-
-```bash
-docker-compose down
-```
-
-For detailed Docker instructions, see [DOCKER_SETUP_GUIDE.md](DOCKER_SETUP_GUIDE.md).
-
----
-
-## 💻 Local Development
-
-### Backend Setup
-
-```bash
-# Create virtual environment
-python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
-
-# Install dependencies
-pip install -r backend/requirements.txt
-
-# Run backend
-python -m uvicorn backend.app.main:app --reload --port 8000
-```
-
-**Backend URL:** http://localhost:8000  
-**API Docs:** http://localhost:8000/docs
-
-### Frontend Setup
-
-```bash
-# Navigate to frontend
-cd frontend
-
-# Install dependencies
-npm install
-
-# Run development server
-npm run dev
-```
-
-**Frontend URL:** http://localhost:5173
-
-### Environment Variables
-
-Create `.env` file (copy from `.env.example`):
-
-```bash
-# Backend
-DATABASE_URL=sqlite:///backend/fraud_predictions.db
-CORS_ORIGINS=http://localhost:3000,http://localhost:5173
-LOG_LEVEL=INFO
-
-# Frontend (build-time)
-VITE_API_BASE_URL=http://localhost:8000
-```
-
----
-
-## 📡 API Endpoints
-
-### Health & Readiness
-- `GET /health` - API server status
-- `GET /ready` - Model and database readiness
-
-### Models
-- `GET /api/v1/models` - List registered models
-
-### Predictions
-- `POST /api/v1/predict` - Single transaction prediction
-- `POST /api/v1/predict/batch` - Batch prediction (up to 1000)
-- `POST /api/v1/predict/compare` - V1 vs V2 comparison
-
-### History
-- `GET /api/v1/history` - Transaction history with filters
-
-### Monitoring
-- `GET /api/v1/monitoring/summary` - System statistics
-- `GET /api/v1/monitoring/drift` - Feature drift metrics
-
-**Full API Documentation:** http://localhost:8000/docs
-
-### Example: Single Prediction
-
-```bash
-curl -X POST http://localhost:8000/api/v1/predict?model_version=v1 \
-  -H "Content-Type: application/json" \
-  -d '{
-    "Time": 0,
-    "Amount": 149.62,
-    "V1": -1.3598071336738,
-    "V2": -0.0727811733098497,
-    "V3": 2.53634673796914,
-    "V4": 1.37815522427443,
-    "V5": -0.338320769942518,
-    "V6": 0.462387777762292,
-    "V7": 0.239598554061257,
-    "V8": 0.0986979012610507,
-    "V9": 0.363786969611213,
-    "V10": 0.0907941719789316,
-    "V11": -0.551599533260813,
-    "V12": -0.617800855762348,
-    "V13": -0.991389847235408,
-    "V14": -0.311169353699879,
-    "V15": 1.46817697209427,
-    "V16": -0.470400525259478,
-    "V17": 0.207971241929242,
-    "V18": 0.0257905801985591,
-    "V19": 0.403992960255733,
-    "V20": 0.251412098239705,
-    "V21": -0.018306777944153,
-    "V22": 0.277837575558899,
-    "V23": -0.110473910188767,
-    "V24": 0.0669280749146731,
-    "V25": 0.128539358273528,
-    "V26": -0.189114843888824,
-    "V27": 0.133558376740387,
-    "V28": -0.0210530534538215
-  }'
-```
-
-**Response:**
-```json
-{
-  "request_id": "abc123...",
-  "model_version": "v1",
-  "fraud_probability": 0.000068,
-  "classification": "genuine",
-  "threshold_used": 0.15,
-  "risk_tier": "low",
-  "latency_ms": 12.5,
-  "amount": 149.62
-}
-```
-
----
-
-## 🧪 Testing
-
-### Backend Tests
-
-```bash
-# Run all tests
-PYTHONPATH=. pytest tests/ -v
-
-# Run with coverage
-PYTHONPATH=. pytest tests/ --cov=backend --cov-report=html
-
-# Quick test
-PYTHONPATH=. pytest tests/ -q
-```
-
-**Current Status:** 103/103 tests passing ✅
-
-### Frontend Tests
-
-```bash
-cd frontend
-
-# Production build
-npm run build
-
-# Integration tests
-python ../test_frontend_integration.py
-```
-
-**Current Status:** Build successful, 34/38 integration tests passing ✅
-
----
-
-## 📁 Project Structure
-
-```
-Fraud-Detection-System-2/
+```text
+Fraud-Detection-System-1/
 ├── artifacts/
-│   ├── models/                    # Model files and registry
-│   │   ├── xgboost_tuned.pkl     # V1 model
-│   │   ├── final_fraud_model.pkl # V2 model
-│   │   ├── model_registry.json   # Model metadata
-│   │   └── version_2/            # V2 artifacts
-│   └── v2/preprocessing/          # V2 preprocessing config
+│   ├── final_model_config.json          # Version 1 XGBoost configuration
+│   ├── models/
+│   │   ├── final_fraud_model.pkl        # Version 1 trained XGBClassifier
+│   │   ├── model_registry.json          # Canonical registry & SHA-256 hashes
+│   │   └── version_2/
+│   │       ├── final_lightgbm_model.pkl # Version 2 scikit-learn Pipeline
+│   │       └── lightgbm_model_config.json
+│   └── experiments/phase_8_5/           # Cross-validation & tuning artifacts
 ├── backend/
-│   ├── app/
-│   │   ├── api/                  # API endpoints
-│   │   ├── core/                 # Configuration
-│   │   ├── db/                   # Database models
-│   │   ├── ml/                   # ML inference
-│   │   ├── schemas/              # Pydantic schemas
-│   │   ├── services/             # Business logic
-│   │   └── main.py               # FastAPI app
-│   ├── Dockerfile                # Backend container
-│   └── requirements.txt          # Python dependencies
+│   ├── Dockerfile
+│   ├── requirements.txt
+│   └── app/
+│       ├── main.py                      # FastAPI app + eager model lifespan loader
+│       ├── api/                         # health, models, predict, samples, history, monitoring
+│       ├── core/                        # config & pydantic-settings
+│       ├── db/                          # SQLAlchemy engine & PredictionLog ORM
+│       ├── ml/                          # ModelRegistry & inference pipeline
+│       ├── schemas/                     # Pydantic v2 strict 30-feature contracts
+│       └── services/                    # prediction_logger & drift monitoring
 ├── frontend/
-│   ├── src/
-│   │   ├── components/           # React components
-│   │   ├── pages/                # Page components
-│   │   ├── services/             # API clients
-│   │   └── App.jsx
-│   ├── Dockerfile                # Frontend container
-│   ├── nginx.conf                # Nginx configuration
-│   └── package.json              # NPM dependencies
-├── src/
-│   ├── preprocessing.py          # V1 preprocessing
-│   └── v2_preprocessing.py       # V2 preprocessing
-├── tests/                        # Backend tests
-├── docker-compose.yml            # Docker orchestration
-├── .env.example                  # Environment template
-└── README.md                     # This file
+│   ├── Dockerfile
+│   ├── nginx.conf
+│   ├── package.json
+│   └── src/
+│       ├── components/                  # common UI + dashboard KPI + FraudGuard layout
+│       ├── data/sampleTransactions.js   # Strict 30-feature CSV parser & schema constants
+│       ├── pages/                       # Overview, SinglePrediction, ModelComparison,
+│       │                                # BatchPrediction, TransactionHistory, Analytics,
+│       │                                # Monitoring, Help
+│       └── services/                    # Axios client & fraudApi endpoints
+├── notebooks/                           # Phase 1–8.5 reproducible ML notebooks
+├── reports/                             # Phase 7 & 8.5 analysis reports and charts
+├── src/                                 # Reusable validator & V2 preprocessing module
+├── tests/                               # Pytest regression & integration suite
+├── docker-compose.yml
+├── pytest.ini
+├── FRONTEND_UX_AUDIT.md
+├── FRONTEND_REDESIGN_REPORT.md
+└── DOCKER_SETUP_GUIDE.md
 ```
 
 ---
 
-## 🔒 Security
+## Quick Start
 
-### Current Status
+### Option 1: Local Development (Recommended for Active Testing)
 
-✅ **Implemented:**
-- Input validation (Pydantic schemas)
-- Numeric range checks
-- Batch size limits
-- Non-root Docker users
-- CORS configuration
-
-⚠️ **Configured but Not Enforced:**
-- API key authentication
-- Rate limiting
-
-❌ **Not Implemented:**
-- HTTPS/TLS (requires reverse proxy)
-- Advanced threat detection
-- Audit logging
-
-### Security Configuration
-
-See `.env.example` for security settings:
+**1. Start Backend API (port `8000`)**
 
 ```bash
-# Optional API Key
-API_KEY=your-secure-key-here
-
-# CORS (comma-separated origins)
-CORS_ORIGINS=https://yourdomain.com
-
-# Rate Limiting
-RATE_LIMIT_ENABLED=true
-RATE_LIMIT_REQUESTS=100
-RATE_LIMIT_WINDOW=60
+pip install -r backend/requirements.txt
+uvicorn backend.app.main:app --host 0.0.0.0 --port 8000
 ```
 
-**For Production:** Implement API key authentication, enable rate limiting, deploy behind HTTPS reverse proxy.
+Verify readiness:
+
+```bash
+curl http://localhost:8000/ready
+# {"status":"healthy", ... "models_loaded":{"v1":"loaded","v2":"loaded"}, "database_status":"connected"}
+```
+
+**2. Start Frontend Dev Server (port `5173`)**
+
+```bash
+cd frontend
+npm install
+npm run dev -- --host 0.0.0.0 --port 5173
+```
+
+Open `http://localhost:5173/` in your browser (Swagger API docs available at `http://localhost:8000/docs`).
+
+### Option 2: Docker Compose (ports `3000` & `8000`)
+
+```bash
+docker compose up --build -d
+```
+
+- **Frontend UI:** `http://localhost:3000/`
+- **Backend API:** `http://localhost:8000/docs`
+
+For full container environment options, see [DOCKER_SETUP_GUIDE.md](DOCKER_SETUP_GUIDE.md).
 
 ---
 
-## 📈 Monitoring
+## API Endpoints
 
-### System Metrics
-
-**Available via API:**
-- Total predictions count
-- Fraud rate
-- Average latency
-- Risk tier distribution
-- Model usage statistics
-
-**Dashboard:** Real-time metrics in frontend Monitoring page
-
-### Drift Detection
-
-**Current Status:** ⚠️ Placeholder PSI values
-
-**Limitation:** PSI values (0.05, 0.08) are fixed placeholders for demonstration. Genuine drift detection requires:
-- Baseline feature distributions from training data
-- Historical feature logging
-- Actual PSI calculation
-
-**Recommendation:** Implement genuine drift detection before production use.
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/health` | Fast container liveness probe |
+| `GET` | `/ready` | Readiness check verifying V1/V2 SHA-256, in-memory model load, and SQLite connectivity |
+| `GET` | `/api/v1/models` | List registered V1 and V2 metadata, thresholds, and benchmark metrics |
+| `GET` | `/api/v1/samples` | Serve curated verified historical test rows from `data/processed/X_test.csv` |
+| `POST` | `/api/v1/predict?model_version=v1\|v2` | Score a single 30-feature transaction (`Time`, `V1`–`V28`, `Amount`) |
+| `POST` | `/api/v1/predict/batch` | Score 1–1,000 ordered transactions cleanly via vectorized inference |
+| `POST` | `/api/v1/predict/compare` | Run both V1 and V2 on identical validated inputs and compute agreement/delta/latency |
+| `GET` | `/api/v1/history` | Paginated query over SQLite audit logs with model, risk, and date-range filters |
+| `GET` | `/api/v1/monitoring/summary` | Aggregate prediction totals, latency percentiles, risk tiers, and model counts |
+| `GET` | `/api/v1/monitoring/drift` | PSI drift status (`baseline_not_configured`, `insufficient_data`, `available`) |
 
 ---
 
-## 🚦 Known Limitations
+## Frontend Workflows
 
-1. **Drift Monitoring:** PSI values are placeholders (documented in frontend)
-2. **Database:** SQLite not suitable for high-concurrency production
-3. **Authentication:** No API key enforcement by default
-4. **Rate Limiting:** Not enforced by default
-5. **Bundle Size:** Frontend 735 KB (optimization opportunity)
-
-For detailed limitations and recommendations, see [FINAL_PROJECT_COMPLETION_REPORT.md](FINAL_PROJECT_COMPLETION_REPORT.md).
-
----
-
-## 📚 Documentation
-
-### Project Reports
-- [Final Completion Report](FINAL_PROJECT_COMPLETION_REPORT.md) - Complete project summary
-- [Docker Setup Guide](DOCKER_SETUP_GUIDE.md) - Docker deployment instructions
-- [Deployment Audit](PHASE_9_6_DEPLOYMENT_AUDIT.md) - Pre-deployment analysis
-
-### Phase Reports
-- Phase 9.4: [Backend API Report](PHASE_9_STEP_9_4_FINAL_VERIFICATION.md)
-- Phase 9.5: [Frontend Report](PHASE_9_STEP_9_5_FINAL_REPORT.md)
-- Phase 8.5: [Model Selection Report](reports/phase_8_5/FINAL_MODEL_SELECTION_REPORT.md)
-
-### Additional Documentation
-- `/reports/` - Detailed analysis and evaluation reports
-- `/docs/` - API documentation and guides
-- `backend/app/main.py` - FastAPI with built-in docs (`/docs`)
+- **Overview (`/`):** Live KPI cards, classification/risk/model usage breakdowns, recent audit activity, registered model cards, and quick navigation.
+- **Single Check (`/predict`):** Mode A (verified anonymized historical samples) and Mode B (grouped 30-feature manual testing + single-row CSV import) with probability, threshold, and risk-tier explanations.
+- **Model Comparison (`/compare`):** Evaluate the exact same transaction across V1 & V2 via verified sample, CSV row upload, or manual entry.
+- **Bulk Analysis (`/batch`):** 9-step guided CSV scoring workflow with strict validation and downloadable prediction results.
+- **Transaction History (`/history`):** Search, filter, inspect full stored audit fields, and export CSVs.
+- **Fraud Analytics (`/analytics`):** Live Recharts visualizations distinguishing live API telemetry from offline Phase 8.5 benchmarks.
+- **System Monitoring (`/monitoring`):** Health, V1/V2 readiness, latency, and honest PSI drift availability states.
+- **Help & Guide (`/help`):** Accessible explanations of model outputs, thresholds, anonymized PCA features, and prototype limitations.
 
 ---
 
-## 🛠️ Technology Stack
+## Testing & Verification
 
-### Backend
-- **Language:** Python 3.11
-- **Framework:** FastAPI 0.104
-- **ML Libraries:** scikit-learn, XGBoost, LightGBM
-- **Database:** SQLAlchemy + SQLite
-- **Server:** Uvicorn
+```bash
+# Backend regression & API integration suite
+pytest -v
 
-### Frontend
-- **Framework:** React 18.2
-- **Build Tool:** Vite 5.0
-- **Styling:** Tailwind CSS 3.3
-- **Charts:** Recharts 2.10
-- **HTTP Client:** Axios 1.6
+# Frontend lint & production bundle
+cd frontend
+npm run lint
+npm run build
+```
 
-### DevOps
-- **Containerization:** Docker + Docker Compose
-- **Testing:** pytest (backend), integration tests (frontend)
-- **CI/CD:** Ready for GitHub Actions, GitLab CI, etc.
+Verified status:
+- **Backend tests (`pytest -v`):** `104 passed, 0 failed` (`tests/test_api.py`, `tests/test_inference.py`, `tests/test_model_registry.py`)
+- **Frontend ESLint (`npm run lint`):** `0 errors, 0 warnings`
+- **Frontend Vite build (`npm run build`):** Built cleanly (`dist/`)
 
 ---
 
-## 🤝 Contributing
+## Documentation Index
 
-This is an educational/demonstration project. For production use:
-
-1. Implement API key authentication
-2. Enable rate limiting
-3. Deploy behind HTTPS reverse proxy
-4. Migrate to PostgreSQL for production scale
-5. Implement genuine drift detection
-6. Conduct security audit
-7. Add compliance review
-
----
-
-## 📄 License
-
-This project is for educational and demonstration purposes. See LICENSE file for details.
-
-**Dataset License:** [Database Contents License (DbCL) v1.0](https://opendatacommons.org/licenses/dbcl/1-0/)
-
----
-
-## ⚠️ Disclaimer
-
-**This system is a prototype for demonstration and educational purposes.**
-
-- Not cleared for production banking deployment
-- Requires additional validation, security, and compliance work
-- Performance metrics are from test data, not production environment
-- Not a substitute for comprehensive fraud prevention systems
-
-Before deploying to production:
-- Complete security audit
-- Implement authentication and authorization
-- Conduct regulatory compliance review
-- Perform load and stress testing
-- Set up monitoring and alerting
-- Establish incident response procedures
-
----
-
-## 📞 Support
-
-For questions or issues:
-1. Check documentation in `/docs/` and project reports
-2. Review troubleshooting section in [DOCKER_SETUP_GUIDE.md](DOCKER_SETUP_GUIDE.md)
-3. Check container logs: `docker-compose logs`
-4. Inspect health checks: `docker-compose ps`
-
----
-
-## 🎓 Learning Resources
-
-**Topics Covered:**
-- Machine Learning: Classification, imbalanced datasets, model evaluation
-- MLOps: Model registry, versioning, deployment
-- Backend Development: FastAPI, RESTful APIs, database integration
-- Frontend Development: React, state management, data visualization
-- DevOps: Docker, containerization, service orchestration
-- Data Science: EDA, feature engineering, SHAP explainability
-
-**Use Cases:**
-- Learning ML deployment patterns
-- Understanding fraud detection systems
-- Practicing full-stack ML engineering
-- Demonstrating MLOps capabilities
-
----
-
-## 🌟 Acknowledgments
-
-- Dataset: [Kaggle Credit Card Fraud Detection](https://www.kaggle.com/mlg-ulb/creditcardfraud)
-- ML Libraries: scikit-learn, XGBoost, LightGBM
-- Web Frameworks: FastAPI, React
-- Community: Open-source contributors
-
----
-
-## 📊 Project Status
-
-**Current Version:** 9.6.0  
-**Status:** ✅ All Phases Complete  
-**Last Updated:** December 16, 2024  
-
-**Test Status:**
-- Backend: 103/103 passing ✅
-- Frontend: Build successful ✅
-- Docker: Configuration complete ✅
-
-**Deployment:**
-- Local Docker: Ready ✅
-- Production: Requires security hardening ⚠️
-
----
-
-**Built with ❤️ for learning and demonstration purposes**
-
-[View Full Documentation](FINAL_PROJECT_COMPLETION_REPORT.md) | [Docker Guide](DOCKER_SETUP_GUIDE.md) | [API Docs](http://localhost:8000/docs)
+- **Frontend UX Audit & Redesign Report:** [FRONTEND_UX_AUDIT.md](FRONTEND_UX_AUDIT.md) · [FRONTEND_REDESIGN_REPORT.md](FRONTEND_REDESIGN_REPORT.md)
+- **Model Registry & Selection:** [artifacts/models/model_registry.json](artifacts/models/model_registry.json) · [reports/phase_8_5/FINAL_MODEL_SELECTION_REPORT.md](reports/phase_8_5/FINAL_MODEL_SELECTION_REPORT.md)
+- **Architecture & Deployment:** [PHASE_9_ARCHITECTURE_AUDIT.md](PHASE_9_ARCHITECTURE_AUDIT.md) · [DOCKER_SETUP_GUIDE.md](DOCKER_SETUP_GUIDE.md)
+- **Complete Project Summary:** [FINAL_PROJECT_COMPLETION_REPORT.md](FINAL_PROJECT_COMPLETION_REPORT.md)

@@ -144,5 +144,9 @@ def get_drift_metrics(
         comparison_window=drift["comparison_window"],
         total_predictions=drift["total_predictions"],
         drift_metrics=drift_metrics,
-        overall_status=drift["overall_status"]
+        overall_status=drift["overall_status"],
+        drift_state=drift.get("drift_state", "baseline_not_configured"),
+        baseline_configured=drift.get("baseline_configured", False),
+        minimum_samples_required=drift.get("minimum_samples_required", 30),
+        status_message=drift.get("status_message"),
     )

@@ -4,7 +4,7 @@ Health check endpoints for Kubernetes/Docker readiness and liveness probes.
 
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
-from datetime import datetime
+from datetime import datetime, timezone
 
 from backend.app.schemas import HealthResponse
 from backend.app.db.database import get_db
@@ -23,7 +23,7 @@ def health_check():
     """
     return HealthResponse(
         status="healthy",
-        timestamp=datetime.utcnow().isoformat(),
+        timestamp=datetime.now(timezone.utc).isoformat(),
         models_loaded={"v1": "not_checked", "v2": "not_checked"},
         database_status="not_checked"
     )
@@ -46,17 +46,25 @@ def readiness_check(db: Session = Depends(get_db)):
         # Check model registry
         registry = get_model_registry()
         
-        # Try to validate V1 and V2 models
-        v1_valid, v1_errors = registry.validate_model_artifacts("v1", verify_sha256=True)
-        v2_valid, v2_errors = registry.validate_model_artifacts("v2", verify_sha256=True)
+        # Validate artifacts AND verify both models load in memory
+        models_status = {}
+        models_ok = {}
+        for version in ("v1", "v2"):
+            is_valid, errors = registry.validate_model_artifacts(version, verify_sha256=True)
+            if not is_valid:
+                models_ok[version] = False
+                models_status[version] = f"error: {errors[0] if errors else 'unknown'}"
+                continue
+            try:
+                registry.load_model(version, verify_artifacts=False)
+                models_ok[version] = True
+                models_status[version] = "loaded"
+            except Exception as e:
+                models_ok[version] = False
+                models_status[version] = f"error: {e}"
         
-        v1_status = "loaded" if v1_valid else f"error: {v1_errors[0] if v1_errors else 'unknown'}"
-        v2_status = "loaded" if v2_valid else f"error: {v2_errors[0] if v2_errors else 'unknown'}"
-        
-        models_status = {
-            "v1": v1_status,
-            "v2": v2_status
-        }
+        v1_valid = models_ok.get("v1", False)
+        v2_valid = models_ok.get("v2", False)
         
         # Check database connection
         try:
@@ -77,7 +85,7 @@ def readiness_check(db: Session = Depends(get_db)):
         
         return HealthResponse(
             status=status,
-            timestamp=datetime.utcnow().isoformat(),
+            timestamp=datetime.now(timezone.utc).isoformat(),
             models_loaded=models_status,
             database_status=db_status
         )
@@ -85,7 +93,7 @@ def readiness_check(db: Session = Depends(get_db)):
     except Exception as e:
         return HealthResponse(
             status="unhealthy",
-            timestamp=datetime.utcnow().isoformat(),
+            timestamp=datetime.now(timezone.utc).isoformat(),
             models_loaded={"error": str(e)},
             database_status="error"
         )

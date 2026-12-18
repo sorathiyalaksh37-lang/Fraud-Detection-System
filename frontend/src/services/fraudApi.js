@@ -17,6 +17,12 @@ export const getModels = async () => {
   return response.data;
 };
 
+// Verified Historical Samples
+export const getVerifiedSamples = async () => {
+  const response = await apiClient.get('/api/v1/samples');
+  return response.data;
+};
+
 // Predictions
 export const predictSingle = async (transaction, modelVersion = 'v1') => {
   const response = await apiClient.post(

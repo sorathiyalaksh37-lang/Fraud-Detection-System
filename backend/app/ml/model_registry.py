@@ -44,10 +44,12 @@ class ModelRegistry:
         self.project_root = config.PROJECT_ROOT
         self.registry_path = config.MODEL_REGISTRY_PATH
         
-        # Ensure src directory is in Python path for v2_preprocessing
+        # Ensure both project root (for `src.v2_preprocessing`) and `src` are importable
+        project_root_str = str(self.project_root)
         src_dir = str(config.SRC_DIR)
-        if src_dir not in sys.path:
-            sys.path.insert(0, src_dir)
+        for path_entry in (src_dir, project_root_str):
+            if path_entry not in sys.path:
+                sys.path.insert(0, path_entry)
         
         # Load registry
         self._registry_data: Optional[Dict[str, Any]] = None
@@ -283,6 +285,11 @@ class ModelRegistry:
         metadata = self.get_model_metadata(model_version)
         model_path = self.project_root / metadata["artifact_path"]
         
+        # Ensure NumPy 2.x pickles (`numpy._core`) remain loadable under NumPy 1.x
+        if not hasattr(np, "_core") and "numpy._core" not in sys.modules:
+            sys.modules["numpy._core"] = np.core
+            sys.modules.setdefault("numpy._core.multiarray", np.core.multiarray)
+
         # Load model
         try:
             model = joblib.load(model_path)

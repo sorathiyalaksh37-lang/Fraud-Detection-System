@@ -751,3 +751,25 @@ Proceed with comprehensive frontend redesign, following the strict requirements:
 **Audit Date:** 2026-12-17  
 **Files Reviewed:** 19 frontend files, 1 backend schema file, API documentation  
 **Status:** COMPLETE - Ready for redesign phase
+
+---
+
+## 13. Phase 2 Pull Inspection Addendum (Remaining Gaps Found on `frontend-redesign-phase-2`)
+
+Following pull of commit `5a19fbd`, a full verification of all remaining pages and contracts identified these specific gaps still requiring resolution:
+
+1. **Synthetic Sample Data (`frontend/src/data/sampleTransactions.js`):**
+   - `sample_002` (all zeros) and `sample_004`–`sample_006` contain fabricated constant/linear PCA values rather than verified rows from the saved test dataset (`data/processed/X_test.csv`). Must be replaced by an API-backed verified sample loader (`GET /api/v1/samples`) reading real rows from `X_test.csv` / `y_test.csv` with an explicit `"not configured"` state when unavailable.
+2. **Model Comparison Endpoint & CSV Upload (`frontend/src/pages/ModelComparison.jsx`):**
+   - Currently calls `predictSingle` twice instead of `POST /api/v1/predict/compare`.
+   - Missing single-row CSV upload option and `Badge` variant mismatch (`variant="red"` / `"green"` / `"yellow"` instead of `Badge.jsx`'s `danger` / `success` / `low` / `medium` / `high`).
+3. **Single Prediction Mode B CSV Row Import & Tooltips (`frontend/src/pages/SinglePrediction.jsx`):**
+   - Needs CSV row import in Mode B, field tooltips explaining `Time`, `Amount`, and anonymized `V1`–`V28`, `Badge` variant alignment, and clear separation between probability, threshold (`0.15` vs `0.50`), and risk tier (`<15%`, `15–75%`, `>=75%`).
+4. **Overview Completeness (`frontend/src/pages/Overview.jsx`):**
+   - Needs welcome subtitle `"Analyze transactions, identify potential fraud and compare machine learning model predictions."`, all 4 Quick Actions (`Check a transaction`, `Upload transactions`, `Compare models`, `View transaction history`), recent prediction activity table/summary, and zero-division guards when `total_predictions === 0`.
+5. **Un-redesigned Pages (`BatchPrediction.jsx`, `TransactionHistory.jsx`, `Analytics.jsx`, `Monitoring.jsx`):**
+   - `BatchPrediction.jsx` lacks the 9-step guided workflow, pre-submission CSV preview table, validation status panel, and Low/Medium/High risk-tier result summary cards.
+   - `TransactionHistory.jsx` lacks search filtering, readable labels, `ErrorMessage` prop compatibility (`error={error}`), and a Transaction Detail modal using only stored DB fields.
+   - `Analytics.jsx` needs model-version color mapping independent of array index, clear empty states, and explicit separation of API history vs. offline dataset evaluation.
+   - `Monitoring.jsx` needs explicit handling for all 4 drift states (`Baseline not configured`, `Insufficient monitoring data`, `Actual drift measurement available`, `Monitoring unavailable`), removal of hardcoded expected fraud rate claims (`"10-15%"`), and live backend health/readiness cards.
+6. **Cleanup:** Remove leftover backup files `frontend/src/pages/SinglePrediction_OLD.jsx` and `frontend/src/pages/ModelComparison_OLD.jsx`.

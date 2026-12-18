@@ -7,7 +7,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 
-from backend.app.api import health, models, predict, history, monitoring
+from backend.app.api import health, models, predict, history, monitoring, samples
+from backend.app.core.settings import settings
 from backend.app.db.database import init_db
 from backend.app.ml.model_registry import get_model_registry
 
@@ -35,21 +36,20 @@ async def lifespan(app: FastAPI):
     print("🤖 Loading ML models...")
     registry = get_model_registry()
     
-    # Verify V1 model
-    try:
-        v1_meta = registry.get_metadata("v1")
-        print(f"✓ V1 Model loaded: {v1_meta['name']} (threshold={v1_meta['threshold']})")
-        print(f"  SHA-256: {v1_meta['sha256'][:16]}...")
-    except Exception as e:
-        print(f"✗ V1 Model failed: {e}")
+    # Load and validate models
+    print("🤖 Loading ML models...")
+    registry = get_model_registry()
     
-    # Verify V2 model
-    try:
-        v2_meta = registry.get_metadata("v2")
-        print(f"✓ V2 Model loaded: {v2_meta['name']} (threshold={v2_meta['threshold']})")
-        print(f"  SHA-256: {v2_meta['sha256'][:16]}...")
-    except Exception as e:
-        print(f"✗ V2 Model failed: {e}")
+    for version in ("v1", "v2"):
+        try:
+            meta = registry.get_model_metadata(version)
+            threshold = registry.get_model_threshold(version)
+            registry.load_model(version, verify_artifacts=True)
+            print(f"✓ {version.upper()} Model loaded: {meta['algorithm']} (threshold={threshold})")
+            print(f"  SHA-256: {meta['sha256_model'][:16]}...")
+        except Exception as e:
+            print(f"✗ {version.upper()} Model failed: {e}")
+            raise RuntimeError(f"Failed to load {version} model on startup: {e}") from e
     
     print("✓ Fraud Detection API ready!")
     
@@ -77,12 +77,13 @@ app = FastAPI(
 # CORS middleware (adjust origins for production)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3000",  # React frontend (Vite)
+    allow_origins=list(dict.fromkeys([
+        *settings.get_cors_origins(),
+        "http://localhost:3000",  # React frontend (Docker/nginx)
         "http://localhost:5173",  # Vite dev server
         "http://127.0.0.1:3000",
         "http://127.0.0.1:5173",
-    ],
+    ])),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -94,6 +95,7 @@ app.include_router(models.router)
 app.include_router(predict.router)
 app.include_router(history.router)
 app.include_router(monitoring.router)
+app.include_router(samples.router)
 
 
 @app.get("/", tags=["Root"])

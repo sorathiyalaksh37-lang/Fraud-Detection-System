@@ -6,7 +6,7 @@ Handles single and batch transaction scoring.
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 
 from backend.app.schemas import (
     TransactionInput,
@@ -15,7 +15,13 @@ from backend.app.schemas import (
     BatchPredictionResponse,
 )
 from backend.app.db.database import get_db
-from backend.app.ml.inference import predict_transaction, compare_models
+from backend.app.db.models import PredictionLog
+from backend.app.ml.inference import (
+    predict_transaction,
+    predict_batch,
+    compare_models,
+    InvalidInputError,
+)
 from backend.app.ml.model_registry import get_model_registry
 from backend.app.services.prediction_logger import log_prediction, generate_request_id
 
@@ -206,48 +212,52 @@ def predict_batch_transactions(
     # Generate batch ID
     batch_id = f"batch_{generate_request_id()}"
     
-    # Process each transaction
-    predictions = []
-    fraud_count = 0
-    genuine_count = 0
-    total_probability = 0.0
-    total_latency = 0.0
-    
     registry = get_model_registry()
     model_meta = registry.get_model_metadata(model_version)
     
-    for idx, transaction in enumerate(batch_request.transactions):
-        try:
-            # Generate request ID for this transaction
-            request_id = f"{batch_id}_tx{idx}"
-            
-            # Start timing
-            start_time = time.time()
-            
-            # Convert to dict and predict
-            transaction_dict = transaction.model_dump()
-            result = predict_transaction(transaction_dict, model_version=model_version)
-            
-            # Calculate latency
-            latency_ms = (time.time() - start_time) * 1000
-            
-            # Log prediction
-            log_prediction(
-                db=db,
+    start_time = time.time()
+    try:
+        transaction_dicts = [tx.model_dump() for tx in batch_request.transactions]
+        results = predict_batch(transaction_dicts, model_version=model_version)
+    except InvalidInputError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Batch prediction failed: {str(e)}")
+    
+    total_latency_ms = max((time.time() - start_time) * 1000, 0.001)
+    per_tx_latency_ms = total_latency_ms / max(len(results), 1)
+    now_utc = datetime.now(timezone.utc)
+    now_naive = now_utc.replace(tzinfo=None)
+    now_iso = now_utc.isoformat().replace("+00:00", "Z")
+    sha_prefix = model_meta["sha256_model"][:16]
+    
+    predictions = []
+    log_entries = []
+    fraud_count = 0
+    genuine_count = 0
+    total_probability = 0.0
+    
+    for idx, (transaction, result) in enumerate(zip(batch_request.transactions, results)):
+        request_id = f"{batch_id}_tx{idx}"
+        log_entries.append(
+            PredictionLog(
+                request_id=request_id,
+                timestamp_utc=now_naive,
                 model_version=model_version,
                 model_name=result["model_name"],
-                model_sha256=model_meta["sha256_model"],
+                model_sha256_prefix=sha_prefix,
                 threshold_used=result["threshold_used"],
                 fraud_probability=result["fraud_probability"],
                 predicted_class=result["classification"],
                 risk_level=result["risk_tier"],
                 amount=transaction.Amount,
-                latency_ms=latency_ms,
-                request_id=request_id
+                latency_ms=per_tx_latency_ms,
             )
-            
-            # Build prediction response
-            pred_response = PredictionResponse(
+        )
+        predictions.append(
+            PredictionResponse(
                 request_id=request_id,
                 model_version=model_version,
                 model_name=result["model_name"],
@@ -255,31 +265,22 @@ def predict_batch_transactions(
                 classification=result["classification"],
                 threshold_used=result["threshold_used"],
                 risk_tier=result["risk_tier"],
-                prediction_timestamp=datetime.utcnow().isoformat() + "Z",
-                latency_ms=latency_ms,
-                amount=transaction.Amount
+                prediction_timestamp=now_iso,
+                latency_ms=per_tx_latency_ms,
+                amount=transaction.Amount,
             )
-            
-            predictions.append(pred_response)
-            
-            # Update statistics
-            if result["classification"] == "fraud":
-                fraud_count += 1
-            else:
-                genuine_count += 1
-            
-            total_probability += result["fraud_probability"]
-            total_latency += latency_ms
-            
-        except Exception as e:
-            # Skip failed transactions but continue batch
-            # In production, might want to return partial results with errors
-            continue
+        )
+        if result["classification"] == "fraud":
+            fraud_count += 1
+        else:
+            genuine_count += 1
+        total_probability += result["fraud_probability"]
     
-    # Calculate averages
+    db.add_all(log_entries)
+    db.commit()
+    
     total_transactions = len(predictions)
     avg_probability = total_probability / total_transactions if total_transactions > 0 else 0.0
-    avg_latency = total_latency / total_transactions if total_transactions > 0 else 0.0
     
     return BatchPredictionResponse(
         batch_id=batch_id,
@@ -287,7 +288,7 @@ def predict_batch_transactions(
         fraud_count=fraud_count,
         genuine_count=genuine_count,
         avg_fraud_probability=avg_probability,
-        avg_latency_ms=avg_latency,
+        avg_latency_ms=per_tx_latency_ms,
         predictions=predictions
     )
 
@@ -376,7 +377,7 @@ def compare_transaction_predictions(
                 predicted_class=pred["classification"],
                 risk_level=pred["risk_tier"],
                 amount=transaction.Amount,
-                latency_ms=latency_ms / 2,  # Split latency between models
+                latency_ms=pred.get("latency_ms", latency_ms / 2),
                 request_id=request_id
             )
         

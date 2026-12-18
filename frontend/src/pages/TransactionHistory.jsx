@@ -1,5 +1,15 @@
-import React, { useState, useEffect } from 'react';
-import { History, Filter, Download, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  History,
+  Filter,
+  Download,
+  ChevronLeft,
+  ChevronRight,
+  RefreshCw,
+  Search,
+  Eye,
+  X,
+} from 'lucide-react';
 import Card from '../components/common/Card';
 import Badge from '../components/common/Badge';
 import LoadingSpinner from '../components/common/LoadingSpinner';
@@ -10,101 +20,108 @@ export default function TransactionHistory() {
   const [predictions, setPredictions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  
-  // Pagination
+
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [total, setTotal] = useState(0);
-  const totalPages = Math.ceil(total / pageSize);
-  
-  // Filters
+  const totalPages = Math.max(Math.ceil(total / pageSize), 1);
+
+  const [searchTerm, setSearchTerm] = useState('');
   const [filters, setFilters] = useState({
     modelVersion: '',
     riskLevel: '',
     startDate: '',
-    endDate: ''
+    endDate: '',
   });
   const [appliedFilters, setAppliedFilters] = useState({});
   const [showFilters, setShowFilters] = useState(false);
+  const [selectedRecord, setSelectedRecord] = useState(null);
 
-  useEffect(() => {
-    loadHistory();
-  }, [page, pageSize, appliedFilters]);
-
-  const loadHistory = async () => {
+  const loadHistory = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
-      
-      const params = {
+      const response = await fraudApi.getHistory({
         page,
-        page_size: pageSize,
-        ...appliedFilters
-      };
-      
-      const response = await fraudApi.getHistory(params);
-      setPredictions(response.predictions);
-      setTotal(response.total);
+        pageSize,
+        ...appliedFilters,
+      });
+      setPredictions(response.predictions || []);
+      setTotal(response.total || 0);
     } catch (err) {
-      setError(err.message || 'Failed to load transaction history');
+      setError(err);
     } finally {
       setLoading(false);
     }
-  };
+  }, [page, pageSize, appliedFilters]);
+
+  useEffect(() => {
+    loadHistory();
+  }, [loadHistory]);
 
   const applyFilters = () => {
     const applied = {};
-    if (filters.modelVersion) applied.model_version = filters.modelVersion;
-    if (filters.riskLevel) applied.risk_level = filters.riskLevel;
-    if (filters.startDate) applied.start_date = new Date(filters.startDate).toISOString();
-    if (filters.endDate) applied.end_date = new Date(filters.endDate).toISOString();
-    
+    if (filters.modelVersion) applied.modelVersion = filters.modelVersion;
+    if (filters.riskLevel) applied.riskLevel = filters.riskLevel;
+    if (filters.startDate) applied.startDate = new Date(filters.startDate).toISOString();
+    if (filters.endDate) applied.endDate = new Date(filters.endDate).toISOString();
     setAppliedFilters(applied);
-    setPage(1); // Reset to first page when filters change
-  };
-
-  const clearFilters = () => {
-    setFilters({
-      modelVersion: '',
-      riskLevel: '',
-      startDate: '',
-      endDate: ''
-    });
-    setAppliedFilters({});
     setPage(1);
   };
 
+  const clearFilters = () => {
+    setFilters({ modelVersion: '', riskLevel: '', startDate: '', endDate: '' });
+    setAppliedFilters({});
+    setSearchTerm('');
+    setPage(1);
+  };
+
+  const filteredPredictions = predictions.filter((p) => {
+    const q = searchTerm.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      String(p.request_id).toLowerCase().includes(q) ||
+      String(p.model_version).toLowerCase().includes(q) ||
+      String(p.predicted_class).toLowerCase().includes(q) ||
+      String(p.risk_level).toLowerCase().includes(q) ||
+      p.amount.toFixed(2).includes(q)
+    );
+  });
+
   const downloadCSV = () => {
-    if (predictions.length === 0) return;
-    
+    if (filteredPredictions.length === 0) return;
     const headers = [
-      'ID', 'Request ID', 'Timestamp', 'Model Version', 'Model Name',
-      'Fraud Probability', 'Classification', 'Risk Level', 'Amount', 'Latency (ms)'
+      'ID',
+      'Request ID',
+      'Timestamp UTC',
+      'Model Version',
+      'Model Name',
+      'Threshold Used',
+      'Fraud Probability',
+      'Classification',
+      'Risk Tier',
+      'Amount EUR',
+      'Latency ms',
     ];
-    
-    const rows = predictions.map(p => [
+    const rows = filteredPredictions.map((p) => [
       p.id,
       p.request_id,
       p.timestamp_utc,
       p.model_version,
-      p.model_name,
+      `"${p.model_name}"`,
+      p.threshold_used ?? '',
       p.fraud_probability.toFixed(6),
       p.predicted_class,
       p.risk_level,
       p.amount.toFixed(2),
-      p.latency_ms.toFixed(2)
+      p.latency_ms.toFixed(2),
     ]);
-    
-    const csvContent = [
-      headers.join(','),
-      ...rows.map(row => row.join(','))
-    ].join('\n');
-    
-    const blob = new Blob([csvContent], { type: 'text/csv' });
+    const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `transaction_history_${new Date().toISOString().split('T')[0]}.csv`;
+    link.download = `fraudguard_history_page_${page}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -112,270 +129,213 @@ export default function TransactionHistory() {
   };
 
   const formatTimestamp = (isoString) => {
-    const date = new Date(isoString);
-    return date.toLocaleString('en-US', {
+    return new Date(isoString).toLocaleString('en-US', {
       year: 'numeric',
       month: 'short',
       day: 'numeric',
       hour: '2-digit',
       minute: '2-digit',
-      second: '2-digit'
+      second: '2-digit',
     });
   };
 
-  const getClassBadgeColor = (classification) => {
-    return classification === 'fraud' ? 'red' : 'green';
-  };
-
-  const getRiskBadgeColor = (risk) => {
-    const colors = {
-      low: 'green',
-      medium: 'yellow',
-      high: 'red'
-    };
-    return colors[risk] || 'gray';
-  };
-
   return (
-    <div className="p-6 space-y-6">
-      {/* Header */}
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <History className="w-7 h-7 text-blue-600" />
-            Transaction History
-          </h1>
-          <p className="text-gray-600 mt-1">
-            View and filter all prediction records
-          </p>
-        </div>
-        
-        <div className="flex gap-3">
-          <button
-            onClick={() => setShowFilters(!showFilters)}
-            className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-50"
-          >
-            <Filter className="w-4 h-4" />
-            Filters
-          </button>
-          
-          <button
-            onClick={downloadCSV}
-            disabled={predictions.length === 0}
-            className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <Download className="w-4 h-4" />
-            Export CSV
-          </button>
-          
-          <button
-            onClick={loadHistory}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-          >
-            <RefreshCw className="w-4 h-4" />
-            Refresh
-          </button>
-        </div>
-      </div>
+    <div className="space-y-6">
+      {/* Toolbar */}
+      <Card>
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div className="relative flex-1 max-w-md">
+            <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Search Request ID, model, classification, risk or amount..."
+              className="input pl-9 text-sm"
+            />
+          </div>
 
-      {/* Filters Panel */}
-      {showFilters && (
-        <Card>
-          <div className="p-4 space-y-4">
-            <h3 className="font-semibold text-lg">Filter Options</h3>
-            
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setShowFilters(!showFilters)}
+              className="btn btn-secondary text-sm inline-flex items-center gap-2"
+            >
+              <Filter className="w-4 h-4" />
+              Filters {Object.keys(appliedFilters).length > 0 && `(${Object.keys(appliedFilters).length})`}
+            </button>
+            <button
+              type="button"
+              onClick={loadHistory}
+              className="btn btn-secondary text-sm inline-flex items-center gap-2"
+            >
+              <RefreshCw className="w-4 h-4" />
+              Refresh
+            </button>
+            <button
+              type="button"
+              onClick={downloadCSV}
+              disabled={filteredPredictions.length === 0}
+              className="btn btn-primary text-sm inline-flex items-center gap-2"
+            >
+              <Download className="w-4 h-4" />
+              Export CSV
+            </button>
+          </div>
+        </div>
+
+        {/* Filter Panel */}
+        {showFilters && (
+          <div className="mt-4 pt-4 border-t border-gray-200 space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Model Version
-                </label>
+                <label className="label">Model Version</label>
                 <select
                   value={filters.modelVersion}
                   onChange={(e) => setFilters({ ...filters, modelVersion: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  className="input bg-white text-sm"
                 >
-                  <option value="">All Versions</option>
-                  <option value="v1">V1 - XGBoost</option>
-                  <option value="v2">V2 - LightGBM</option>
+                  <option value="">All Models</option>
+                  <option value="v1">Version 1 (XGBoost)</option>
+                  <option value="v2">Version 2 (LightGBM)</option>
                 </select>
               </div>
-              
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Risk Level
-                </label>
+                <label className="label">Risk Tier</label>
                 <select
                   value={filters.riskLevel}
                   onChange={(e) => setFilters({ ...filters, riskLevel: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  className="input bg-white text-sm"
                 >
-                  <option value="">All Risk Levels</option>
+                  <option value="">All Risk Tiers</option>
                   <option value="low">Low</option>
                   <option value="medium">Medium</option>
                   <option value="high">High</option>
                 </select>
               </div>
-              
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Start Date
-                </label>
+                <label className="label">From Date & Time</label>
                 <input
-                  type="date"
+                  type="datetime-local"
                   value={filters.startDate}
                   onChange={(e) => setFilters({ ...filters, startDate: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  className="input text-sm"
                 />
               </div>
-              
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  End Date
-                </label>
+                <label className="label">To Date & Time</label>
                 <input
-                  type="date"
+                  type="datetime-local"
                   value={filters.endDate}
                   onChange={(e) => setFilters({ ...filters, endDate: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  className="input text-sm"
                 />
               </div>
             </div>
-            
-            <div className="flex gap-3">
-              <button
-                onClick={applyFilters}
-                className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
-              >
-                Apply Filters
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={clearFilters} className="btn btn-secondary text-sm">
+                Reset
               </button>
-              <button
-                onClick={clearFilters}
-                className="px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300"
-              >
-                Clear Filters
+              <button type="button" onClick={applyFilters} className="btn btn-primary text-sm">
+                Apply Filters
               </button>
             </div>
           </div>
-        </Card>
-      )}
+        )}
+      </Card>
 
-      {/* Summary */}
-      <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-        <div className="flex justify-between items-center">
-          <span className="text-sm text-gray-700">
-            Showing <span className="font-semibold">{predictions.length}</span> of{' '}
-            <span className="font-semibold">{total}</span> transactions
-            {Object.keys(appliedFilters).length > 0 && (
-              <span className="ml-2 text-blue-600">
-                ({Object.keys(appliedFilters).length} filter{Object.keys(appliedFilters).length !== 1 ? 's' : ''} applied)
-              </span>
-            )}
-          </span>
-          
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-gray-700">Rows per page:</span>
+      {error && <ErrorMessage error={error} onRetry={loadHistory} />}
+
+      {/* Table */}
+      <Card
+        title="Prediction Audit Log"
+        subtitle={
+          loading
+            ? 'Loading records...'
+            : `Showing ${filteredPredictions.length} row(s) on page ${page} (${total.toLocaleString()} total matching)`
+        }
+        action={
+          <div className="flex items-center gap-2 text-xs text-gray-600">
+            <span>Rows per page:</span>
             <select
               value={pageSize}
               onChange={(e) => {
                 setPageSize(Number(e.target.value));
                 setPage(1);
               }}
-              className="px-2 py-1 border border-gray-300 rounded-md text-sm"
+              className="px-2 py-1 border border-gray-300 rounded-md bg-white"
             >
-              <option value="10">10</option>
-              <option value="20">20</option>
-              <option value="50">50</option>
-              <option value="100">100</option>
+              <option value={10}>10</option>
+              <option value={20}>20</option>
+              <option value={50}>50</option>
+              <option value={100}>100</option>
             </select>
           </div>
-        </div>
-      </div>
-
-      {/* Table */}
-      <Card>
+        }
+      >
         {loading ? (
-          <div className="flex justify-center items-center h-64">
-            <LoadingSpinner size="large" />
-          </div>
-        ) : error ? (
-          <div className="p-6">
-            <ErrorMessage message={error} />
-          </div>
-        ) : predictions.length === 0 ? (
-          <div className="text-center py-12">
-            <History className="w-12 h-12 text-gray-400 mx-auto mb-3" />
-            <p className="text-gray-600">No transactions found</p>
-            {Object.keys(appliedFilters).length > 0 && (
-              <button
-                onClick={clearFilters}
-                className="mt-3 text-blue-600 hover:underline"
-              >
-                Clear filters
-              </button>
-            )}
+          <LoadingSpinner text="Fetching prediction history..." />
+        ) : filteredPredictions.length === 0 ? (
+          <div className="text-center py-12 text-gray-500">
+            <History className="w-12 h-12 text-gray-300 mx-auto mb-3" />
+            <p className="text-sm font-medium text-gray-700">No prediction records match your view</p>
+            <p className="text-xs text-gray-500 mt-1">
+              Run Single Check, Bulk Analysis or Model Comparison, or clear active filters.
+            </p>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-gray-50 border-b border-gray-200">
+            <table className="min-w-full divide-y divide-gray-200 text-sm">
+              <thead className="bg-gray-50">
                 <tr>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                    ID
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                    Timestamp
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                    Model
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                    Amount
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                    Probability
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                    Classification
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                    Risk
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                    Latency
-                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Timestamp</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Model</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Amount</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Fraud Probability</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Classification</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Risk Tier</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Latency</th>
+                  <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">Details</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-200">
-                {predictions.map((prediction) => (
-                  <tr key={prediction.id} className="hover:bg-gray-50">
-                    <td className="px-4 py-3 text-sm text-gray-900">
-                      #{prediction.id}
+              <tbody className="divide-y divide-gray-100 bg-white">
+                {filteredPredictions.map((p) => (
+                  <tr key={p.id} className="hover:bg-gray-50">
+                    <td className="px-4 py-3 whitespace-nowrap text-xs text-gray-700">
+                      {formatTimestamp(p.timestamp_utc)}
                     </td>
-                    <td className="px-4 py-3 text-sm text-gray-600">
-                      {formatTimestamp(prediction.timestamp_utc)}
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <span className="font-semibold text-gray-900">{p.model_version.toUpperCase()}</span>
+                      <span className="block text-xs text-gray-500">{p.model_name}</span>
                     </td>
-                    <td className="px-4 py-3 text-sm">
-                      <div className="font-medium text-gray-900">{prediction.model_version.toUpperCase()}</div>
-                      <div className="text-xs text-gray-500">{prediction.model_name}</div>
+                    <td className="px-4 py-3 whitespace-nowrap font-medium text-gray-900">
+                      €{p.amount.toFixed(2)}
                     </td>
-                    <td className="px-4 py-3 text-sm font-medium text-gray-900">
-                      ${prediction.amount.toFixed(2)}
+                    <td className="px-4 py-3 whitespace-nowrap font-mono text-gray-900">
+                      {(p.fraud_probability * 100).toFixed(4)}%
                     </td>
-                    <td className="px-4 py-3 text-sm font-mono text-gray-900">
-                      {(prediction.fraud_probability * 100).toFixed(2)}%
-                    </td>
-                    <td className="px-4 py-3 text-sm">
-                      <Badge color={getClassBadgeColor(prediction.predicted_class)}>
-                        {prediction.predicted_class.toUpperCase()}
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <Badge variant={p.predicted_class === 'fraud' ? 'danger' : 'success'} size="sm">
+                        {p.predicted_class.toUpperCase()}
                       </Badge>
                     </td>
-                    <td className="px-4 py-3 text-sm">
-                      <Badge color={getRiskBadgeColor(prediction.risk_level)}>
-                        {prediction.risk_level.toUpperCase()}
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <Badge variant={p.risk_level} size="sm">
+                        {p.risk_level.toUpperCase()}
                       </Badge>
                     </td>
-                    <td className="px-4 py-3 text-sm text-gray-600">
-                      {prediction.latency_ms.toFixed(1)} ms
+                    <td className="px-4 py-3 whitespace-nowrap font-mono text-xs text-gray-600">
+                      {p.latency_ms.toFixed(2)} ms
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap text-right">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedRecord(p)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-primary-700 bg-primary-50 hover:bg-primary-100 rounded-md"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        Inspect
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -383,50 +343,99 @@ export default function TransactionHistory() {
             </table>
           </div>
         )}
+
+        {/* Pagination */}
+        {total > 0 && (
+          <div className="mt-4 pt-4 border-t border-gray-200 flex items-center justify-between">
+            <span className="text-xs text-gray-600">
+              Page {page} of {totalPages}
+            </span>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setPage(Math.max(1, page - 1))}
+                disabled={page === 1}
+                className="btn btn-secondary text-xs inline-flex items-center gap-1"
+              >
+                <ChevronLeft className="w-4 h-4" />
+                Previous
+              </button>
+              <button
+                type="button"
+                onClick={() => setPage(Math.min(totalPages, page + 1))}
+                disabled={page >= totalPages}
+                className="btn btn-secondary text-xs inline-flex items-center gap-1"
+              >
+                Next
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
       </Card>
 
-      {/* Pagination */}
-      {!loading && predictions.length > 0 && (
-        <div className="flex justify-between items-center">
-          <div className="text-sm text-gray-700">
-            Page <span className="font-semibold">{page}</span> of{' '}
-            <span className="font-semibold">{totalPages}</span>
-          </div>
-          
-          <div className="flex gap-2">
-            <button
-              onClick={() => setPage(1)}
-              disabled={page === 1}
-              className="px-3 py-2 border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed text-sm"
-            >
-              First
-            </button>
-            
-            <button
-              onClick={() => setPage(page - 1)}
-              disabled={page === 1}
-              className="flex items-center gap-1 px-3 py-2 border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed text-sm"
-            >
-              <ChevronLeft className="w-4 h-4" />
-              Previous
-            </button>
-            
-            <button
-              onClick={() => setPage(page + 1)}
-              disabled={page === totalPages}
-              className="flex items-center gap-1 px-3 py-2 border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed text-sm"
-            >
-              Next
-              <ChevronRight className="w-4 h-4" />
-            </button>
-            
-            <button
-              onClick={() => setPage(totalPages)}
-              disabled={page === totalPages}
-              className="px-3 py-2 border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed text-sm"
-            >
-              Last
-            </button>
+      {/* Detailed Record Modal (strictly stored DB metadata only) */}
+      {selectedRecord && (
+        <div className="fixed inset-0 z-50 bg-navy-900/60 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-lg w-full shadow-xl border border-gray-200 overflow-hidden">
+            <div className="px-5 py-4 border-b border-gray-200 flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-bold text-gray-900">Stored Prediction Details</h3>
+                <p className="text-xs text-gray-500">Exact audit metadata persisted in SQLite</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedRecord(null)}
+                className="p-1 text-gray-400 hover:text-gray-700"
+                aria-label="Close modal"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-5 space-y-3 text-sm">
+              {[
+                ['Record ID', `#${selectedRecord.id}`],
+                ['Request ID', selectedRecord.request_id],
+                ['Timestamp (UTC)', formatTimestamp(selectedRecord.timestamp_utc)],
+                ['Model Version', selectedRecord.model_version.toUpperCase()],
+                ['Model Algorithm', selectedRecord.model_name],
+                [
+                  'Model Threshold',
+                  selectedRecord.threshold_used !== null && selectedRecord.threshold_used !== undefined
+                    ? selectedRecord.threshold_used.toFixed(2)
+                    : 'Not stored',
+                ],
+                [
+                  'Artifact SHA-256 Prefix',
+                  selectedRecord.model_sha256_prefix || 'Not stored',
+                ],
+                ['Fraud Probability', `${(selectedRecord.fraud_probability * 100).toFixed(4)}%`],
+                ['Classification', selectedRecord.predicted_class.toUpperCase()],
+                ['Application Risk Tier', selectedRecord.risk_level.toUpperCase()],
+                ['Transaction Amount', `€${selectedRecord.amount.toFixed(2)}`],
+                ['Inference Latency', `${selectedRecord.latency_ms.toFixed(2)} ms`],
+              ].map(([label, val]) => (
+                <div key={label} className="flex justify-between gap-4 border-b border-gray-100 pb-2">
+                  <span className="text-gray-500">{label}</span>
+                  <span className="font-mono text-xs sm:text-sm text-gray-900 text-right break-all">
+                    {val}
+                  </span>
+                </div>
+              ))}
+              <p className="text-xs text-gray-500 pt-1">
+                Note: For privacy and database minimization, raw PCA input vectors (V1–V28) are not
+                persisted in the audit log table.
+              </p>
+            </div>
+            <div className="px-5 py-3 bg-gray-50 border-t border-gray-200 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setSelectedRecord(null)}
+                className="btn btn-primary text-sm"
+              >
+                Close
+              </button>
+            </div>
           </div>
         </div>
       )}

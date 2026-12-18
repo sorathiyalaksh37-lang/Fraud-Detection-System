@@ -113,6 +113,8 @@ def query_prediction_history(
             timestamp_utc=p.timestamp_utc.isoformat() + "Z",
             model_version=p.model_version,
             model_name=p.model_name,
+            model_sha256_prefix=p.model_sha256_prefix,
+            threshold_used=p.threshold_used,
             fraud_probability=p.fraud_probability,
             predicted_class=p.predicted_class,
             risk_level=p.risk_level,

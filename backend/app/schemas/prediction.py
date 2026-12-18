@@ -163,6 +163,8 @@ class PredictionHistoryItem(BaseModel):
     timestamp_utc: str
     model_version: str
     model_name: str
+    model_sha256_prefix: Optional[str] = None
+    threshold_used: Optional[float] = None
     fraud_probability: float
     predicted_class: str
     risk_level: str
@@ -221,3 +223,25 @@ class DriftResponse(BaseModel):
     total_predictions: int = Field(..., ge=0, description="Number of predictions in window")
     drift_metrics: List[DriftMetric] = Field(..., description="PSI metrics per feature")
     overall_status: Literal["stable", "moderate", "significant"] = Field(..., description="Overall drift status")
+    drift_state: Literal[
+        "baseline_not_configured",
+        "insufficient_data",
+        "available",
+        "unavailable",
+    ] = Field(
+        default="baseline_not_configured",
+        description="Honest state of drift measurement availability",
+    )
+    baseline_configured: bool = Field(
+        default=False,
+        description="Whether a verified reference feature distribution baseline is configured",
+    )
+    minimum_samples_required: int = Field(
+        default=30,
+        ge=1,
+        description="Minimum number of predictions required in window before PSI is reported",
+    )
+    status_message: Optional[str] = Field(
+        default=None,
+        description="Plain-language explanation of current drift monitoring state",
+    )

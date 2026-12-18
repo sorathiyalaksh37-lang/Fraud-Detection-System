@@ -1,6 +1,24 @@
-import React, { useState, useEffect } from 'react';
-import { Activity, AlertCircle, CheckCircle, TrendingUp, RefreshCw } from 'lucide-react';
-import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import { useEffect, useState } from 'react';
+import {
+  Activity,
+  AlertCircle,
+  CheckCircle,
+  RefreshCw,
+  Server,
+  Cpu,
+  Database,
+  AlertTriangle,
+  Info,
+} from 'lucide-react';
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+} from 'recharts';
 import Card from '../components/common/Card';
 import Badge from '../components/common/Badge';
 import LoadingSpinner from '../components/common/LoadingSpinner';
@@ -9,383 +27,297 @@ import KPICard from '../components/dashboard/KPICard';
 import * as fraudApi from '../services/fraudApi';
 
 export default function Monitoring() {
+  const [health, setHealth] = useState(null);
+  const [readiness, setReadiness] = useState(null);
   const [summary, setSummary] = useState(null);
   const [drift, setDrift] = useState(null);
+  const [driftUnavailable, setDriftUnavailable] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  useEffect(() => {
-    loadMonitoringData();
-  }, []);
-
   const loadMonitoringData = async () => {
+    setLoading(true);
+    setError(null);
+    setDriftUnavailable(false);
     try {
-      setLoading(true);
-      setError(null);
-
-      const [summaryResponse, driftResponse] = await Promise.all([
+      const [healthRes, readyRes, summaryRes] = await Promise.all([
+        fraudApi.checkHealth(),
+        fraudApi.checkReadiness(),
         fraudApi.getMonitoringSummary(),
-        fraudApi.getDriftMetrics()
       ]);
+      setHealth(healthRes);
+      setReadiness(readyRes);
+      setSummary(summaryRes);
 
-      setSummary(summaryResponse);
-      setDrift(driftResponse);
+      try {
+        const driftRes = await fraudApi.getDriftMetrics(24);
+        setDrift(driftRes);
+      } catch {
+        setDrift(null);
+        setDriftUnavailable(true);
+      }
     } catch (err) {
-      setError(err.message || 'Failed to load monitoring data');
+      setError(err);
     } finally {
       setLoading(false);
     }
   };
 
-  const getDriftStatusColor = (status) => {
-    const colors = {
-      stable: 'green',
-      moderate: 'yellow',
-      significant: 'red',
-      unknown: 'gray'
-    };
-    return colors[status] || 'gray';
-  };
-
-  const getDriftStatusIcon = (status) => {
-    if (status === 'stable') return <CheckCircle className="w-5 h-5" />;
-    if (status === 'warning') return <AlertCircle className="w-5 h-5" />;
-    return <AlertCircle className="w-5 h-5" />;
-  };
-
-  const formatDriftChartData = () => {
-    if (!drift || !drift.drift_metrics || drift.drift_metrics.length === 0) {
-      return [];
-    }
-
-    return drift.drift_metrics.map(metric => ({
-      feature: metric.feature,
-      psi: metric.psi_value,
-      status: metric.status
-    }));
-  };
+  useEffect(() => {
+    loadMonitoringData();
+  }, []);
 
   if (loading) {
-    return (
-      <div className="flex justify-center items-center h-96">
-        <LoadingSpinner size="large" />
-      </div>
-    );
+    return <LoadingSpinner size="large" text="Checking system health & monitoring metrics..." />;
   }
 
   if (error) {
-    return (
-      <div className="p-6">
-        <ErrorMessage message={error} />
-      </div>
-    );
+    return <ErrorMessage error={error} onRetry={loadMonitoringData} />;
   }
 
-  const driftChartData = formatDriftChartData();
+  const v1Ready = readiness?.models_loaded?.v1 === 'loaded';
+  const v2Ready = readiness?.models_loaded?.v2 === 'loaded';
+  const dbReady = readiness?.database_status === 'connected';
+  const overallHealthy = health?.status === 'healthy' && v1Ready && v2Ready && dbReady;
+
+  const getDriftStateBadge = () => {
+    if (driftUnavailable || !drift) {
+      return { label: 'Monitoring Unavailable', variant: 'danger' };
+    }
+    switch (drift.drift_state) {
+      case 'available':
+        return {
+          label: `Actual Drift Available (${drift.overall_status.toUpperCase()})`,
+          variant:
+            drift.overall_status === 'stable'
+              ? 'success'
+              : drift.overall_status === 'moderate'
+              ? 'warning'
+              : 'danger',
+        };
+      case 'insufficient_data':
+        return { label: 'Insufficient Monitoring Data', variant: 'warning' };
+      case 'baseline_not_configured':
+      default:
+        return { label: 'Baseline Not Configured', variant: 'info' };
+    }
+  };
+
+  const driftBadge = getDriftStateBadge();
 
   return (
-    <div className="p-6 space-y-6">
-      {/* Header */}
-      <div className="flex justify-between items-center">
+    <div className="space-y-6">
+      {/* Header Controls */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <Activity className="w-7 h-7 text-blue-600" />
-            System Monitoring
-          </h1>
-          <p className="text-gray-600 mt-1">
-            Real-time performance metrics and drift detection
+          <h2 className="text-lg font-bold text-gray-900">Runtime Health & Model Readiness</h2>
+          <p className="text-xs text-gray-500">
+            Live status from `/health`, `/ready`, `/api/v1/monitoring/summary` and `/api/v1/monitoring/drift`
           </p>
         </div>
-
         <button
+          type="button"
           onClick={loadMonitoringData}
-          className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+          className="btn btn-secondary text-sm inline-flex items-center gap-2 self-start sm:self-auto"
         >
           <RefreshCw className="w-4 h-4" />
-          Refresh
+          Refresh Status
         </button>
       </div>
 
-      {/* KPI Cards */}
+      {/* Backend Health & Readiness Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <Server className="w-5 h-5 text-navy-700" />
+              <span className="text-sm font-semibold text-gray-900">Backend Health</span>
+            </div>
+            <Badge variant={overallHealthy ? 'success' : 'warning'} size="sm">
+              {overallHealthy ? 'HEALTHY' : 'DEGRADED'}
+            </Badge>
+          </div>
+          <p className="text-xs text-gray-500 mt-2">
+            Liveness: {health?.status || 'unknown'} · Readiness: {readiness?.status || 'unknown'}
+          </p>
+        </Card>
+
+        <Card>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <Cpu className="w-5 h-5 text-primary-600" />
+              <span className="text-sm font-semibold text-gray-900">Model V1 (XGBoost)</span>
+            </div>
+            <Badge variant={v1Ready ? 'success' : 'danger'} size="sm">
+              {v1Ready ? 'LOADED' : 'ERROR'}
+            </Badge>
+          </div>
+          <p className="text-xs text-gray-500 mt-2">
+            Status: {readiness?.models_loaded?.v1 || 'unknown'}
+          </p>
+        </Card>
+
+        <Card>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <Cpu className="w-5 h-5 text-blue-600" />
+              <span className="text-sm font-semibold text-gray-900">Model V2 (LightGBM)</span>
+            </div>
+            <Badge variant={v2Ready ? 'success' : 'danger'} size="sm">
+              {v2Ready ? 'LOADED' : 'ERROR'}
+            </Badge>
+          </div>
+          <p className="text-xs text-gray-500 mt-2">
+            Status: {readiness?.models_loaded?.v2 || 'unknown'}
+          </p>
+        </Card>
+
+        <Card>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <Database className="w-5 h-5 text-green-600" />
+              <span className="text-sm font-semibold text-gray-900">Audit Database</span>
+            </div>
+            <Badge variant={dbReady ? 'success' : 'danger'} size="sm">
+              {dbReady ? 'CONNECTED' : 'ERROR'}
+            </Badge>
+          </div>
+          <p className="text-xs text-gray-500 mt-2">
+            SQLite connection: {readiness?.database_status || 'unknown'}
+          </p>
+        </Card>
+      </div>
+
+      {/* Monitoring Summary KPIs */}
       {summary && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           <KPICard
             title="Total Predictions"
             value={summary.total_predictions.toLocaleString()}
             icon={Activity}
             color="blue"
+            subtitle="Logged prediction requests"
           />
-
           <KPICard
-            title="Fraud Rate"
+            title="Average Latency"
+            value={`${summary.avg_latency_ms.toFixed(2)} ms`}
+            icon={CheckCircle}
+            color={summary.avg_latency_ms < 100 ? 'green' : 'primary'}
+            subtitle={`P95: ${summary.p95_latency_ms.toFixed(1)} ms · P99: ${summary.p99_latency_ms.toFixed(1)} ms`}
+          />
+          <KPICard
+            title="Observed Fraud Rate"
             value={`${(summary.fraud_rate * 100).toFixed(2)}%`}
-            icon={AlertCircle}
-            color={summary.fraud_rate > 0.1 ? 'red' : 'green'}
-          />
-
-          <KPICard
-            title="Avg Latency"
-            value={`${summary.avg_latency_ms.toFixed(1)} ms`}
-            icon={TrendingUp}
-            color={summary.avg_latency_ms > 100 ? 'yellow' : 'green'}
-          />
-
-          <KPICard
-            title="High Risk Count"
-            value={summary.risk_tier_distribution.high.toLocaleString()}
-            icon={AlertCircle}
+            icon={AlertTriangle}
             color="red"
+            subtitle="Share of API calls flagged as fraud"
+          />
+          <KPICard
+            title="Monitoring Status"
+            value={overallHealthy ? 'Operational' : 'Check Logs'}
+            icon={Server}
+            color={overallHealthy ? 'green' : 'red'}
+            subtitle={`Mean prob: ${(summary.avg_fraud_probability * 100).toFixed(2)}%`}
           />
         </div>
       )}
 
-      {/* Drift Status Overview */}
-      {drift && (
-        <Card>
-          <div className="p-6">
-            <div className="flex justify-between items-start mb-4">
-              <div>
-                <h3 className="text-lg font-semibold">Feature Drift Detection</h3>
-                <p className="text-sm text-gray-600 mt-1">
-                  Baseline: {drift.baseline} | Window: {drift.comparison_window}
-                </p>
-              </div>
-
-              <Badge color={getDriftStatusColor(drift.overall_status)} className="flex items-center gap-1">
-                {getDriftStatusIcon(drift.overall_status)}
-                {drift.overall_status.toUpperCase()}
-              </Badge>
-            </div>
-
-            {drift.total_predictions === 0 ? (
-              <div className="text-center py-12 text-gray-500">
-                <Activity className="w-12 h-12 text-gray-400 mx-auto mb-3" />
-                <p>No predictions yet. Drift detection requires historical data.</p>
-                <p className="text-sm mt-2">Make some predictions to enable drift monitoring.</p>
-              </div>
-            ) : drift.drift_metrics.length === 0 ? (
-              <div className="text-center py-8 text-gray-500">
-                <p>Drift metrics are being calculated...</p>
-              </div>
-            ) : (
-              <>
-                <div className="bg-yellow-50 border border-yellow-300 rounded-lg p-4 mb-6">
-                  <div className="flex items-start gap-3">
-                    <AlertCircle className="w-5 h-5 text-yellow-700 flex-shrink-0 mt-0.5" />
-                    <div>
-                      <p className="font-medium text-yellow-900">⚠️ Drift Detection: Placeholder Implementation</p>
-                      <p className="text-sm text-yellow-800 mt-1">
-                        The PSI values shown below are <strong>placeholder values</strong> for demonstration purposes. 
-                        Actual drift detection requires baseline feature distributions and proper binning implementation.
-                        These values do not represent genuine drift measurements from your production data.
-                      </p>
-                      <p className="text-sm text-yellow-800 mt-2">
-                        <strong>Required for production:</strong> Configure baseline bins, implement feature binning logic, 
-                        and calculate actual PSI from historical vs recent distributions.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
-                  <div className="flex items-start gap-3">
-                    <AlertCircle className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
-                    <div>
-                      <p className="font-medium text-gray-900">About PSI (Population Stability Index)</p>
-                      <p className="text-sm text-gray-600 mt-1">
-                        PSI measures the shift in feature distributions. PSI &lt; 0.1 = Stable, 0.1-0.25 = Warning, &gt; 0.25 = Critical drift.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="h-80 mb-6">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={driftChartData}>
-                      <CartesianGrid strokeDasharray="3 3" />
-                      <XAxis dataKey="feature" angle={-45} textAnchor="end" height={120} />
-                      <YAxis label={{ value: 'PSI Value', angle: -90, position: 'insideLeft' }} />
-                      <Tooltip />
-                      <Bar dataKey="psi" fill="#3b82f6" name="PSI" />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-
-                <div className="overflow-x-auto">
-                  <table className="w-full">
-                    <thead className="bg-gray-50 border-b border-gray-200">
-                      <tr>
-                        <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase">
-                          Feature
-                        </th>
-                        <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase">
-                          PSI Value
-                        </th>
-                        <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase">
-                          Status
-                        </th>
-                        <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase">
-                          Interpretation
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-200">
-                      {drift.drift_metrics.map((metric, index) => (
-                        <tr key={index} className="hover:bg-gray-50">
-                          <td className="px-4 py-3 text-sm font-medium text-gray-900">
-                            {metric.feature}
-                          </td>
-                          <td className="px-4 py-3 text-sm font-mono text-gray-900">
-                            {metric.psi_value.toFixed(4)} <span className="text-xs text-yellow-600">(placeholder)</span>
-                          </td>
-                          <td className="px-4 py-3 text-sm">
-                            <Badge color={getDriftStatusColor(metric.status)}>
-                              {metric.status.toUpperCase()}
-                            </Badge>
-                          </td>
-                          <td className="px-4 py-3 text-sm text-gray-600">
-                            {metric.status === 'stable' ? 'No significant drift detected' : 
-                             metric.status === 'moderate' ? 'Moderate drift - monitor closely' :
-                             'Significant drift - investigate required'}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </>
-            )}
-          </div>
-        </Card>
-      )}
-
-      {/* Model Performance Distribution */}
-      {summary && summary.model_usage && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <Card>
-            <div className="p-6">
-              <h3 className="text-lg font-semibold mb-4">Model Usage</h3>
-              <div className="space-y-3">
-                {Object.entries(summary.model_usage).map(([model, count]) => (
-                  <div key={model}>
-                    <div className="flex justify-between items-center mb-1">
-                      <span className="text-sm font-medium text-gray-700">{model.toUpperCase()}</span>
-                      <span className="text-sm text-gray-600">{count} predictions</span>
-                    </div>
-                    <div className="w-full bg-gray-200 rounded-full h-2">
-                      <div
-                        className="bg-blue-600 h-2 rounded-full"
-                        style={{
-                          width: `${(count / summary.total_predictions) * 100}%`
-                        }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </Card>
-
-          <Card>
-            <div className="p-6">
-              <h3 className="text-lg font-semibold mb-4">Risk Distribution</h3>
-              <div className="space-y-3">
-                {Object.entries(summary.risk_tier_distribution).map(([risk, count]) => {
-                  const color = {
-                    low: 'bg-green-600',
-                    medium: 'bg-yellow-500',
-                    high: 'bg-red-600'
-                  }[risk];
-
-                  return (
-                    <div key={risk}>
-                      <div className="flex justify-between items-center mb-1">
-                        <span className="text-sm font-medium text-gray-700 capitalize">{risk}</span>
-                        <span className="text-sm text-gray-600">{count} transactions</span>
-                      </div>
-                      <div className="w-full bg-gray-200 rounded-full h-2">
-                        <div
-                          className={`${color} h-2 rounded-full`}
-                          style={{
-                            width: `${(count / summary.total_predictions) * 100}%`
-                          }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </Card>
-        </div>
-      )}
-
-      {/* Performance Thresholds */}
-      <Card>
-        <div className="p-6">
-          <h3 className="text-lg font-semibold mb-4">Performance Thresholds & Alerts</h3>
-          
-          <div className="space-y-3">
-            <div className="flex items-center justify-between p-3 border border-gray-200 rounded-lg">
-              <div className="flex items-center gap-3">
-                <CheckCircle className="w-5 h-5 text-green-600" />
-                <div>
-                  <p className="font-medium text-gray-900">Average Latency</p>
-                  <p className="text-sm text-gray-600">Target: &lt; 100ms</p>
-                </div>
-              </div>
-              <div className="text-right">
-                <p className="text-lg font-semibold">
-                  {summary ? `${summary.avg_latency_ms.toFixed(1)} ms` : 'N/A'}
-                </p>
-                <Badge color={summary && summary.avg_latency_ms < 100 ? 'green' : 'yellow'}>
-                  {summary && summary.avg_latency_ms < 100 ? 'On Target' : 'Review'}
-                </Badge>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between p-3 border border-gray-200 rounded-lg">
-              <div className="flex items-center gap-3">
-                {summary && summary.fraud_rate < 0.15 ? (
-                  <CheckCircle className="w-5 h-5 text-green-600" />
-                ) : (
-                  <AlertCircle className="w-5 h-5 text-yellow-600" />
-                )}
-                <div>
-                  <p className="font-medium text-gray-900">Fraud Detection Rate</p>
-                  <p className="text-sm text-gray-600">Expected: 10-15%</p>
-                </div>
-              </div>
-              <div className="text-right">
-                <p className="text-lg font-semibold">
-                  {summary ? `${(summary.fraud_rate * 100).toFixed(2)}%` : 'N/A'}
-                </p>
-                <Badge color={summary && summary.fraud_rate < 0.15 ? 'green' : 'yellow'}>
-                  {summary && summary.fraud_rate < 0.15 ? 'Normal' : 'Monitor'}
-                </Badge>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between p-3 border border-gray-200 rounded-lg">
-              <div className="flex items-center gap-3">
-                {drift && drift.overall_status === 'stable' ? (
-                  <CheckCircle className="w-5 h-5 text-green-600" />
-                ) : (
-                  <AlertCircle className="w-5 h-5 text-yellow-600" />
-                )}
-                <div>
-                  <p className="font-medium text-gray-900">Feature Drift Status</p>
-                  <p className="text-sm text-gray-600">PSI threshold: &lt; 0.25</p>
-                </div>
-              </div>
-              <div className="text-right">
-                <Badge color={drift ? getDriftStatusColor(drift.overall_status) : 'gray'}>
-                  {drift ? drift.overall_status.toUpperCase() : 'UNKNOWN'}
-                </Badge>
-              </div>
+      {/* Feature Drift Status (Zero Placeholder PSI Numbers) */}
+      <Card
+        title="Feature Drift Monitoring (Population Stability Index)"
+        subtitle={
+          drift
+            ? `Baseline: ${drift.baseline} · Window: ${drift.comparison_window}`
+            : 'Drift service status'
+        }
+        action={<Badge variant={driftBadge.variant}>{driftBadge.label}</Badge>}
+      >
+        {driftUnavailable || !drift ? (
+          <div className="p-6 bg-red-50 border border-red-200 rounded-lg flex items-start gap-3">
+            <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
+            <div className="text-sm text-red-900">
+              <p className="font-semibold">Monitoring Unavailable</p>
+              <p className="text-xs mt-1">
+                Could not retrieve drift telemetry from `/api/v1/monitoring/drift`. Ensure the
+                backend service is reachable and retry.
+              </p>
             </div>
           </div>
-        </div>
+        ) : drift.drift_state === 'baseline_not_configured' ? (
+          <div className="p-5 bg-blue-50 border border-blue-200 rounded-lg flex items-start gap-3">
+            <Info className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
+            <div className="text-sm text-blue-900 space-y-1">
+              <p className="font-semibold">Baseline Not Configured</p>
+              <p className="text-xs leading-relaxed">
+                {drift.status_message ||
+                  'No reference feature baseline distribution is configured on this server. FraudGuard does not display placeholder or estimated PSI values.'}
+              </p>
+              <p className="text-xs text-blue-700">
+                Predictions in current window: <strong>{drift.total_predictions}</strong>
+              </p>
+            </div>
+          </div>
+        ) : drift.drift_state === 'insufficient_data' ? (
+          <div className="p-5 bg-yellow-50 border border-yellow-200 rounded-lg flex items-start gap-3">
+            <AlertTriangle className="w-5 h-5 text-yellow-600 flex-shrink-0 mt-0.5" />
+            <div className="text-sm text-yellow-900 space-y-1">
+              <p className="font-semibold">Insufficient Monitoring Data</p>
+              <p className="text-xs leading-relaxed">
+                {drift.status_message ||
+                  `At least ${drift.minimum_samples_required || 30} predictions are needed before genuine PSI values can be computed.`}
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-5">
+            <p className="text-xs text-green-800 bg-green-50 border border-green-200 rounded-lg px-3.5 py-2.5">
+              Actual drift measurement available across {drift.total_predictions} predictions in the
+              active window. PSI &lt; 0.10 Stable · 0.10–0.20 Moderate · &gt;= 0.20 Significant.
+            </p>
+            <ResponsiveContainer width="100%" height={240}>
+              <BarChart data={drift.drift_metrics}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="feature" />
+                <YAxis />
+                <Tooltip />
+                <Bar dataKey="psi_value" name="PSI Value" fill="#2563eb" />
+              </BarChart>
+            </ResponsiveContainer>
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-gray-200 text-sm">
+                <thead className="bg-gray-50">
+                  <tr>
+                    <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Feature</th>
+                    <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Measured PSI</th>
+                    <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {drift.drift_metrics.map((m) => (
+                    <tr key={m.feature}>
+                      <td className="px-4 py-2.5 font-medium text-gray-900">{m.feature}</td>
+                      <td className="px-4 py-2.5 font-mono text-gray-900">{m.psi_value.toFixed(6)}</td>
+                      <td className="px-4 py-2.5">
+                        <Badge
+                          variant={
+                            m.status === 'stable'
+                              ? 'success'
+                              : m.status === 'moderate'
+                              ? 'warning'
+                              : 'danger'
+                          }
+                          size="sm"
+                        >
+                          {m.status.toUpperCase()}
+                        </Badge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
       </Card>
     </div>
   );

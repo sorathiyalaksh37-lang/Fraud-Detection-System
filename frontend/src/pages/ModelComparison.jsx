@@ -1,228 +1,258 @@
-import React, { useState } from 'react';
-import { GitCompare, TrendingUp, Zap, AlertTriangle, Info, ChevronDown } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import {
+  GitCompare,
+  TrendingUp,
+  Zap,
+  Info,
+  Upload,
+  AlertTriangle,
+  AlertCircle,
+  CheckCircle,
+  ChevronDown,
+} from 'lucide-react';
 import Card from '../components/common/Card';
 import Badge from '../components/common/Badge';
+import Tooltip from '../components/common/Tooltip';
 import LoadingSpinner from '../components/common/LoadingSpinner';
-import { predictSingle } from '../services/fraudApi';
-import { SAMPLE_TRANSACTIONS, getSampleOptions } from '../data/sampleTransactions';
+import { compareModels, getVerifiedSamples } from '../services/fraudApi';
+import {
+  REQUIRED_FEATURES,
+  PCA_FEATURES,
+  getFeatureDescription,
+  parseTransactionsCSV,
+} from '../data/sampleTransactions';
 
-const FEATURES = [
-  'Time', 'V1', 'V2', 'V3', 'V4', 'V5', 'V6', 'V7', 'V8', 'V9', 'V10',
-  'V11', 'V12', 'V13', 'V14', 'V15', 'V16', 'V17', 'V18', 'V19', 'V20',
-  'V21', 'V22', 'V23', 'V24', 'V25', 'V26', 'V27', 'V28', 'Amount'
-];
+const createEmptyForm = () => {
+  const empty = {};
+  REQUIRED_FEATURES.forEach((f) => {
+    empty[f] = '';
+  });
+  return empty;
+};
 
 const ModelComparison = () => {
-  const [mode, setMode] = useState('sample'); // 'sample' or 'advanced'
-  const [selectedSampleId, setSelectedSampleId] = useState('sample_001');
-  const [formData, setFormData] = useState({});
-  const [loading, setLoading] = useState(false);
-  const [v1Result, setV1Result] = useState(null);
-  const [v2Result, setV2Result] = useState(null);
-  const [error, setError] = useState(null);
+  const [inputMode, setInputMode] = useState('sample'); // 'sample' | 'csv' | 'manual'
+  const [samplesState, setSamplesState] = useState({
+    loading: true,
+    available: false,
+    samples: [],
+    message: '',
+  });
+  const [selectedSampleId, setSelectedSampleId] = useState('');
+  const [csvTxn, setCsvTxn] = useState(null);
+  const [csvInfo, setCsvInfo] = useState('');
+  const [formData, setFormData] = useState(createEmptyForm);
   const [validationErrors, setValidationErrors] = useState({});
+  const [loading, setLoading] = useState(false);
+  const [comparison, setComparison] = useState(null);
+  const [error, setError] = useState(null);
   const [showHelp, setShowHelp] = useState(false);
 
-  const sampleOptions = getSampleOptions();
+  useEffect(() => {
+    let active = true;
+    const loadSamples = async () => {
+      try {
+        const res = await getVerifiedSamples();
+        if (!active) return;
+        const list = res.samples || [];
+        setSamplesState({
+          loading: false,
+          available: Boolean(res.available && list.length > 0),
+          samples: list,
+          message: res.message || '',
+        });
+        if (res.available && list.length > 0) {
+          setSelectedSampleId(list[0].id);
+        }
+      } catch (err) {
+        if (!active) return;
+        setSamplesState({
+          loading: false,
+          available: false,
+          samples: [],
+          message: 'Verified sample dataset could not be loaded from backend.',
+        });
+      }
+    };
+    loadSamples();
+    return () => {
+      active = false;
+    };
+  }, []);
 
-  const validateForm = () => {
+  const selectedSample = samplesState.samples.find((s) => s.id === selectedSampleId) || null;
+
+  const handleModeSwitch = (nextMode) => {
+    setInputMode(nextMode);
+    setError(null);
+    setComparison(null);
+  };
+
+  const handleCsvUpload = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setError(null);
+    setCsvTxn(null);
+    setCsvInfo('');
+    try {
+      const text = await file.text();
+      const rows = parseTransactionsCSV(text, { maxRows: 1000 });
+      const first = rows[0];
+      setCsvTxn(first);
+      setCsvInfo(
+        `Validated row 1 of ${rows.length} from "${file.name}" (Amount €${first.Amount.toFixed(2)}, Time ${first.Time}s).`
+      );
+      const stringified = {};
+      REQUIRED_FEATURES.forEach((f) => {
+        stringified[f] = String(first[f]);
+      });
+      setFormData(stringified);
+    } catch (err) {
+      setError(`CSV validation error: ${err.message}`);
+    }
+  };
+
+  const handleManualChange = (feature, value) => {
+    setFormData((prev) => ({ ...prev, [feature]: value }));
+    if (validationErrors[feature]) {
+      setValidationErrors((prev) => {
+        const next = { ...prev };
+        delete next[feature];
+        return next;
+      });
+    }
+  };
+
+  const validateManualForm = () => {
     const errors = {};
-    FEATURES.forEach((feature) => {
-      const value = formData[feature];
-      if (value === '' || value === null || value === undefined) {
+    REQUIRED_FEATURES.forEach((feature) => {
+      const raw = String(formData[feature] ?? '').trim();
+      if (raw === '') {
         errors[feature] = 'Required';
         return;
       }
-      const numValue = parseFloat(value);
-      if (isNaN(numValue)) {
-        errors[feature] = 'Must be a number';
-        return;
-      }
-      if (!isFinite(numValue)) {
+      const lower = raw.toLowerCase();
+      if (['nan', 'inf', '-inf', 'infinity', '-infinity'].includes(lower)) {
         errors[feature] = 'Must be finite';
         return;
       }
-      if (feature === 'Time' && numValue < 0) {
-        errors[feature] = 'Time must be >= 0';
+      const numVal = Number(raw);
+      if (Number.isNaN(numVal) || !Number.isFinite(numVal)) {
+        errors[feature] = 'Invalid number';
+        return;
       }
-      if (feature === 'Amount' && numValue < 0) {
-        errors[feature] = 'Amount must be >= 0';
+      if ((feature === 'Time' || feature === 'Amount') && numVal < 0) {
+        errors[feature] = `${feature} >= 0`;
       }
     });
     setValidationErrors(errors);
     return Object.keys(errors).length === 0;
   };
 
-  const handleInputChange = (feature, value) => {
-    setFormData((prev) => ({ ...prev, [feature]: value }));
-    if (validationErrors[feature]) {
-      setValidationErrors((prev) => {
-        const newErrors = { ...prev };
-        delete newErrors[feature];
-        return newErrors;
-      });
-    }
-  };
-
-  const handleSampleSelect = (sampleId) => {
-    setSelectedSampleId(sampleId);
-    const sample = SAMPLE_TRANSACTIONS.find(s => s.id === sampleId);
-    if (sample) {
-      setFormData(sample.data);
-      setValidationErrors({});
-      setError(null);
-      setV1Result(null);
-      setV2Result(null);
-    }
-  };
-
-  const handleModeChange = (newMode) => {
-    setMode(newMode);
-    setError(null);
-    setV1Result(null);
-    setV2Result(null);
-    if (newMode === 'sample' && !selectedSampleId) {
-      handleSampleSelect('sample_001');
-    } else if (newMode === 'advanced' && Object.keys(formData).length === 0) {
-      const emptyData = {};
-      FEATURES.forEach(f => emptyData[f] = '');
-      setFormData(emptyData);
-    }
-  };
-
   const handleCompare = async (e) => {
     e.preventDefault();
+    setError(null);
+    setComparison(null);
 
-    const transaction = mode === 'sample'
-      ? SAMPLE_TRANSACTIONS.find(s => s.id === selectedSampleId).data
-      : formData;
-
-    // Validate advanced mode
-    if (mode === 'advanced') {
-      setFormData(transaction);
-      if (!validateForm()) {
-        setError('Please fix validation errors before submitting');
+    let payload = null;
+    if (inputMode === 'sample') {
+      if (!samplesState.available || !selectedSample) {
+        setError('No verified sample is available. Upload a CSV row or use Advanced Manual Input.');
         return;
       }
+      payload = selectedSample.features;
+    } else if (inputMode === 'csv') {
+      if (!csvTxn) {
+        setError('Please upload a valid 30-feature CSV file first.');
+        return;
+      }
+      payload = csvTxn;
+    } else {
+      if (!validateManualForm()) {
+        setError('Please fix the highlighted fields before comparing.');
+        return;
+      }
+      payload = {};
+      REQUIRED_FEATURES.forEach((f) => {
+        payload[f] = Number(formData[f]);
+      });
     }
 
     setLoading(true);
-    setError(null);
-    setV1Result(null);
-    setV2Result(null);
-
     try {
-      const numericTransaction = {};
-      FEATURES.forEach((feature) => {
-        numericTransaction[feature] = parseFloat(transaction[feature]);
-      });
-
-      // Call both models in parallel
-      const [v1Response, v2Response] = await Promise.all([
-        predictSingle(numericTransaction, 'v1'),
-        predictSingle(numericTransaction, 'v2')
-      ]);
-
-      setV1Result(v1Response);
-      setV2Result(v2Response);
+      const response = await compareModels(payload);
+      setComparison(response);
     } catch (err) {
-      setError(err.response?.data?.detail || err.message || 'Comparison failed');
+      setError(err.response?.data?.detail || err.message || 'Model comparison request failed.');
     } finally {
       setLoading(false);
     }
   };
 
-  const getComparisonMetrics = () => {
-    if (!v1Result || !v2Result) return null;
+  const v1 = comparison?.v1 || null;
+  const v2 = comparison?.v2 || null;
 
-    const probDiff = Math.abs(v1Result.fraud_probability - v2Result.fraud_probability);
-    const latencyDiff = Math.abs(v1Result.latency_ms - v2Result.latency_ms);
-    const agreementClass = v1Result.classification === v2Result.classification;
-    const agreementRisk = v1Result.risk_tier === v2Result.risk_tier;
-    const faster = v1Result.latency_ms < v2Result.latency_ms ? 'v1' : 'v2';
-
-    return {
-      probDiff,
-      latencyDiff,
-      agreementClass,
-      agreementRisk,
-      faster
-    };
-  };
-
-  const getRiskColor = (riskTier) => {
-    switch (riskTier) {
-      case 'low': return 'green';
-      case 'medium': return 'yellow';
-      case 'high': return 'red';
-      default: return 'gray';
-    }
-  };
-
-  const selectedSample = SAMPLE_TRANSACTIONS.find(s => s.id === selectedSampleId);
-  const comparison = getComparisonMetrics();
-
-  const renderModelResult = (result, version) => {
-    if (!result) return null;
-
-    const isFraud = result.classification === 'fraud';
-    const modelName = version === 'v1' ? 'Version 1 - XGBoost' : 'Version 2 - LightGBM';
+  const renderModelCard = (res, version) => {
+    if (!res) return null;
+    const isFraud = res.classification === 'fraud';
+    const title = version === 'v1' ? 'MODEL V1 — XGBoost' : 'MODEL V2 — LightGBM';
+    const latency = typeof res.latency_ms === 'number' ? `${res.latency_ms.toFixed(2)} ms` : 'N/A';
 
     return (
-      <Card className="h-full">
+      <Card>
         <div className="space-y-4">
-          {/* Model Header */}
-          <div className="flex justify-between items-start pb-4 border-b border-gray-200">
+          <div className="flex items-start justify-between gap-2 pb-3 border-b border-gray-200">
             <div>
-              <h3 className="text-lg font-bold text-gray-900">{modelName}</h3>
-              <p className="text-sm text-gray-600 mt-1">{result.model_name}</p>
+              <h3 className="text-base font-bold text-gray-900">{title}</h3>
+              <p className="text-xs text-gray-500 mt-0.5">{res.model_name}</p>
             </div>
-            <Badge variant={isFraud ? 'red' : 'green'} className="text-sm">
-              {result.classification.toUpperCase()}
+            <Badge variant={isFraud ? 'danger' : 'success'} size="md">
+              {res.classification.toUpperCase()}
             </Badge>
           </div>
 
-          {/* Fraud Probability */}
           <div>
-            <div className="flex justify-between items-center mb-2">
+            <div className="flex justify-between items-baseline mb-1.5">
               <span className="text-sm font-medium text-gray-700">Fraud Probability</span>
-              <span className="text-2xl font-bold text-gray-900">
-                {(result.fraud_probability * 100).toFixed(2)}%
+              <span className="text-2xl font-bold font-mono text-gray-900">
+                {(res.fraud_probability * 100).toFixed(4)}%
               </span>
             </div>
-            <div className="w-full bg-gray-200 rounded-full h-3">
+            <div className="w-full bg-gray-200 rounded-full h-2.5">
               <div
-                className={`h-3 rounded-full transition-all ${
-                  result.fraud_probability >= 0.75 ? 'bg-red-500' :
-                  result.fraud_probability >= 0.15 ? 'bg-yellow-500' :
-                  'bg-green-500'
+                className={`h-2.5 rounded-full ${
+                  res.fraud_probability >= 0.75
+                    ? 'bg-red-500'
+                    : res.fraud_probability >= 0.15
+                    ? 'bg-yellow-500'
+                    : 'bg-green-500'
                 }`}
-                style={{ width: `${Math.min(result.fraud_probability * 100, 100)}%` }}
+                style={{
+                  width: `${Math.max(Math.min(res.fraud_probability * 100, 100), 1)}%`,
+                }}
               />
             </div>
           </div>
 
-          {/* Risk Tier */}
-          <div>
-            <p className="text-sm font-medium text-gray-700 mb-2">Risk Assessment</p>
-            <Badge variant={getRiskColor(result.risk_tier)} className="text-base px-3 py-1">
-              {result.risk_tier.toUpperCase()} RISK
-            </Badge>
-          </div>
-
-          {/* Model Details */}
-          <div className="pt-4 border-t border-gray-200 space-y-2 text-sm">
-            <div className="flex justify-between">
-              <span className="text-gray-600">Classification Threshold</span>
-              <span className="font-medium text-gray-900">{(result.threshold_used * 100).toFixed(0)}%</span>
+          <div className="grid grid-cols-3 gap-3 pt-3 border-t border-gray-100 text-xs">
+            <div>
+              <span className="text-gray-500 block">Threshold</span>
+              <span className="font-mono font-semibold text-gray-900">
+                {res.threshold_used.toFixed(2)}
+              </span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-gray-600">Response Time</span>
-              <span className="font-medium text-gray-900">{result.latency_ms.toFixed(2)} ms</span>
+            <div>
+              <span className="text-gray-500 block">Risk Tier</span>
+              <div className="mt-0.5">
+                <Badge variant={res.risk_tier} size="sm">
+                  {res.risk_tier.toUpperCase()}
+                </Badge>
+              </div>
             </div>
-            <div className="flex justify-between">
-              <span className="text-gray-600">Transaction Amount</span>
-              <span className="font-medium text-gray-900">€{result.amount.toFixed(2)}</span>
+            <div>
+              <span className="text-gray-500 block">Latency</span>
+              <span className="font-mono font-semibold text-gray-900">{latency}</span>
             </div>
           </div>
         </div>
@@ -230,369 +260,370 @@ const ModelComparison = () => {
     );
   };
 
+  const renderLatencySummary = () => {
+    if (!v1 || !v2) return 'N/A';
+    if (typeof v1.latency_ms === 'number' && typeof v2.latency_ms === 'number') {
+      const diff = Math.abs(v1.latency_ms - v2.latency_ms).toFixed(2);
+      const faster = v1.latency_ms <= v2.latency_ms ? 'V1' : 'V2';
+      return `${faster} (${diff} ms faster)`;
+    }
+    return `${(comparison?.total_latency_ms || 0).toFixed(2)} ms total`;
+  };
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      {/* Page Header */}
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900 flex items-center gap-3">
-          <GitCompare className="w-8 h-8 text-blue-600" />
-          Compare Fraud Detection Models
-        </h1>
-        <p className="mt-2 text-gray-600">
-          Evaluate the same transaction using both V1 (XGBoost) and V2 (LightGBM) models side-by-side
-        </p>
+    <div className="space-y-6">
+      {/* Page Header Banner */}
+      <div className="bg-white border border-gray-200 rounded-xl p-5 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-gray-900 flex items-center gap-2">
+            <GitCompare className="w-6 h-6 text-primary-600" />
+            Compare Fraud Detection Models
+          </h1>
+          <p className="text-sm text-gray-600 mt-1">
+            Evaluate the same valid transaction using both registered ML models.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowHelp(!showHelp)}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-3 py-2 rounded-lg hover:bg-blue-100 self-start md:self-auto"
+        >
+          <Info className="w-4 h-4" />
+          Why models may disagree
+          <ChevronDown className={`w-4 h-4 transition-transform ${showHelp ? 'rotate-180' : ''}`} />
+        </button>
       </div>
 
-      {/* Help Section */}
-      <Card className="mb-6 bg-blue-50 border-blue-200">
-        <button
-          onClick={() => setShowHelp(!showHelp)}
-          className="w-full flex items-start justify-between text-left"
-        >
-          <div className="flex items-start gap-3">
-            <Info className="w-5 h-5 text-blue-600 mt-0.5 flex-shrink-0" />
+      {showHelp && (
+        <Card className="bg-blue-50 border-blue-200">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs text-gray-700 leading-relaxed">
             <div>
-              <h3 className="text-sm font-semibold text-gray-900">Model Comparison Explained</h3>
-              <p className="text-sm text-gray-600 mt-1">
-                {showHelp ? 'Click to collapse' : 'Click to understand model differences'}
+              <p className="font-semibold text-gray-900">V1 (XGBoost · Threshold 0.15)</p>
+              <p className="mt-1">
+                Uses the 30 original features and flags fraud when probability &gt;= 15%. Designed as
+                a fraud-capture baseline that favors catching more suspicious cases.
+              </p>
+            </div>
+            <div>
+              <p className="font-semibold text-gray-900">V2 (LightGBM · Threshold 0.50)</p>
+              <p className="mt-1">
+                Transforms the same 30 valid inputs inside a scikit-learn pipeline into 33
+                engineered features and flags fraud at &gt;= 50%. Designed for higher precision and
+                fewer false alarms.
               </p>
             </div>
           </div>
-          <ChevronDown className={`w-5 h-5 text-gray-400 transition-transform ${showHelp ? 'rotate-180' : ''}`} />
-        </button>
+        </Card>
+      )}
 
-        {showHelp && (
-          <div className="mt-4 pt-4 border-t border-blue-200 space-y-3 text-sm text-gray-700">
-            <p>
-              <strong>Why compare models?</strong> Different ML algorithms have different strengths. Comparing results helps you understand model behavior and choose the right one for your use case.
-            </p>
-            <p>
-              <strong>V1 (XGBoost):</strong> Uses a 0.15 threshold (15%). More sensitive to fraud - catches more potential fraud but may have more false positives. Best for high-security scenarios where missing fraud is costly.
-            </p>
-            <p>
-              <strong>V2 (LightGBM):</strong> Uses a 0.50 threshold (50%). Balanced approach - requires higher confidence before flagging fraud. Best for balanced precision and recall.
-            </p>
-            <p>
-              <strong>Agreement vs Disagreement:</strong> When models agree, you can be more confident. When they disagree, the transaction may be near a decision boundary and warrants manual review.
-            </p>
-          </div>
-        )}
-      </Card>
-
-      {/* Mode Selection */}
-      <div className="mb-6">
-        <div className="flex gap-3">
+      {/* Input Mode Selection */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {[
+          {
+            id: 'sample',
+            title: '1. Select Verified Sample',
+            desc: 'Approved anonymized test dataset transaction',
+          },
+          {
+            id: 'csv',
+            title: '2. Upload Transaction Row (CSV)',
+            desc: 'Validate & score row 1 of a 30-column CSV',
+          },
+          {
+            id: 'manual',
+            title: '3. Advanced Manual Input',
+            desc: 'Edit all 30 features (Time, V1–V28, Amount)',
+          },
+        ].map((tab) => (
           <button
-            onClick={() => handleModeChange('sample')}
-            className={`flex-1 py-4 px-6 rounded-lg border-2 transition-all ${
-              mode === 'sample'
-                ? 'border-blue-600 bg-blue-50 text-blue-700'
-                : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300'
+            type="button"
+            key={tab.id}
+            onClick={() => handleModeSwitch(tab.id)}
+            className={`p-4 rounded-xl border-2 text-left transition-all ${
+              inputMode === tab.id
+                ? 'border-primary-600 bg-primary-50/70'
+                : 'border-gray-200 bg-white hover:border-gray-300'
             }`}
           >
-            <div className="font-semibold">Use Sample Transaction</div>
-            <div className="text-sm mt-1 opacity-80">Quick comparison with verified data</div>
+            <p className="text-sm font-semibold text-gray-900">{tab.title}</p>
+            <p className="text-xs text-gray-600 mt-0.5">{tab.desc}</p>
           </button>
-
-          <button
-            onClick={() => handleModeChange('advanced')}
-            className={`flex-1 py-4 px-6 rounded-lg border-2 transition-all ${
-              mode === 'advanced'
-                ? 'border-blue-600 bg-blue-50 text-blue-700'
-                : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300'
-            }`}
-          >
-            <div className="font-semibold">Advanced Input</div>
-            <div className="text-sm mt-1 opacity-80">Enter all 30 features manually</div>
-          </button>
-        </div>
+        ))}
       </div>
 
-      {/* Input Form */}
-      <Card className="mb-6">
-        <form onSubmit={handleCompare} className="space-y-6">
-          {/* Sample Mode */}
-          {mode === 'sample' && (
+      {/* Input Card */}
+      <Card
+        title="Valid 30-Feature Transaction Input"
+        subtitle="Calls POST /api/v1/predict/compare with identical validated features for V1 and V2"
+      >
+        <form onSubmit={handleCompare} className="space-y-5">
+          {inputMode === 'sample' && (
             <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Choose Sample Transaction
-                </label>
-                <select
-                  value={selectedSampleId}
-                  onChange={(e) => handleSampleSelect(e.target.value)}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                >
-                  {sampleOptions.map(option => (
-                    <option key={option.id} value={option.id}>
-                      {option.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {selectedSample && (
-                <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
-                  <h4 className="font-medium text-gray-900 mb-2">Sample Details</h4>
-                  <p className="text-sm text-gray-600 mb-3">{selectedSample.description}</p>
-                  <div className="grid grid-cols-2 gap-2 text-sm">
-                    <div>
-                      <span className="text-gray-500">Amount:</span>
-                      <span className="ml-2 font-medium">€{selectedSample.data.Amount.toFixed(2)}</span>
-                    </div>
-                    <div>
-                      <span className="text-gray-500">Expected:</span>
-                      <span className="ml-2 font-medium capitalize">{selectedSample.expected_classification}</span>
-                    </div>
+              {samplesState.loading ? (
+                <LoadingSpinner text="Loading verified historical samples..." />
+              ) : !samplesState.available ? (
+                <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 flex items-start gap-3">
+                  <AlertTriangle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
+                  <div className="text-xs text-amber-900">
+                    <p className="font-semibold">Sample Dataset Not Configured</p>
+                    <p className="mt-1">{samplesState.message}</p>
                   </div>
+                </div>
+              ) : (
+                <>
+                  <div>
+                    <label htmlFor="compare-sample" className="label">
+                      Choose Verified Sample Transaction
+                    </label>
+                    <select
+                      id="compare-sample"
+                      value={selectedSampleId}
+                      onChange={(e) => {
+                        setSelectedSampleId(e.target.value);
+                        setComparison(null);
+                      }}
+                      className="input bg-white"
+                      disabled={loading}
+                    >
+                      {samplesState.samples.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.id} — {s.title} (€{s.amount_eur.toFixed(2)})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  {selectedSample && (
+                    <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 flex flex-wrap items-center justify-between gap-4 text-xs">
+                      <div>
+                        <span className="font-semibold text-gray-900">{selectedSample.title}</span>
+                        <p className="text-gray-600 mt-0.5">{selectedSample.summary}</p>
+                      </div>
+                      <div className="flex gap-6">
+                        <div>
+                          <span className="text-gray-500 block">Time</span>
+                          <span className="font-mono font-semibold text-gray-900">
+                            {selectedSample.time_seconds} s
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-gray-500 block">Amount</span>
+                          <span className="font-mono font-semibold text-gray-900">
+                            €{selectedSample.amount_eur.toFixed(2)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+
+          {inputMode === 'csv' && (
+            <div className="space-y-4">
+              <div className="border-2 border-dashed border-gray-300 rounded-xl p-6 text-center hover:border-primary-400 transition-colors">
+                <Upload className="w-8 h-8 text-gray-400 mx-auto mb-2" />
+                <label className="cursor-pointer inline-flex items-center px-4 py-2 rounded-lg bg-primary-600 text-white text-sm font-semibold hover:bg-primary-700">
+                  Select CSV File (30 required columns)
+                  <input type="file" accept=".csv" onChange={handleCsvUpload} className="sr-only" />
+                </label>
+                <p className="text-xs text-gray-500 mt-2">
+                  Uses the exact first data row (`Time`, `V1`–`V28`, `Amount`) without altering values.
+                </p>
+              </div>
+              {csvInfo && (
+                <div className="bg-green-50 border border-green-200 text-green-800 text-xs px-4 py-3 rounded-lg flex items-center gap-2">
+                  <CheckCircle className="w-4 h-4 flex-shrink-0" />
+                  <span>{csvInfo}</span>
                 </div>
               )}
             </div>
           )}
 
-          {/* Advanced Mode */}
-          {mode === 'advanced' && (
+          {inputMode === 'manual' && (
             <div className="space-y-4">
-              <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-                <div className="flex gap-2">
-                  <AlertTriangle className="w-5 h-5 text-yellow-600 flex-shrink-0 mt-0.5" />
-                  <div className="text-sm text-yellow-800">
-                    <strong>Advanced Mode:</strong> This requires all 30 original model features. These are the same features used in single prediction.
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {['Time', 'Amount'].map((field) => (
+                  <div key={field}>
+                    <label htmlFor={`cmp-${field}`} className="label flex items-center">
+                      {field === 'Time' ? 'Time (seconds >= 0)' : 'Amount (EUR >= 0)'}
+                      <Tooltip text={getFeatureDescription(field)} />
+                    </label>
+                    <input
+                      id={`cmp-${field}`}
+                      type="number"
+                      step="any"
+                      min="0"
+                      value={formData[field]}
+                      onChange={(e) => handleManualChange(field, e.target.value)}
+                      className={`input ${
+                        validationErrors[field] ? 'border-red-500 ring-1 ring-red-500' : ''
+                      }`}
+                    />
+                    {validationErrors[field] && (
+                      <p className="mt-1 text-xs text-red-600">{validationErrors[field]}</p>
+                    )}
                   </div>
-                </div>
+                ))}
               </div>
-
-              {/* Compact Feature Grid */}
               <div>
-                <div className="grid grid-cols-2 gap-4 mb-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Time <span className="text-gray-500 text-xs">(seconds)</span>
-                    </label>
-                    <input
-                      type="number"
-                      step="any"
-                      value={formData.Time || ''}
-                      onChange={(e) => handleInputChange('Time', e.target.value)}
-                      className={`w-full px-3 py-2 border rounded-lg ${validationErrors.Time ? 'border-red-500' : 'border-gray-300'}`}
-                      disabled={loading}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Amount <span className="text-gray-500 text-xs">(EUR)</span>
-                    </label>
-                    <input
-                      type="number"
-                      step="any"
-                      value={formData.Amount || ''}
-                      onChange={(e) => handleInputChange('Amount', e.target.value)}
-                      className={`w-full px-3 py-2 border rounded-lg ${validationErrors.Amount ? 'border-red-500' : 'border-gray-300'}`}
-                      disabled={loading}
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <h4 className="text-sm font-medium text-gray-700 mb-2">PCA Features (V1-V28)</h4>
-                  <div className="grid grid-cols-7 gap-2">
-                    {FEATURES.filter(f => f.startsWith('V')).map((feature) => (
-                      <div key={feature}>
-                        <label className="block text-xs text-gray-600 mb-1">{feature}</label>
-                        <input
-                          type="number"
-                          step="any"
-                          value={formData[feature] || ''}
-                          onChange={(e) => handleInputChange(feature, e.target.value)}
-                          className={`w-full px-2 py-1 text-sm border rounded ${validationErrors[feature] ? 'border-red-500' : 'border-gray-300'}`}
-                          disabled={loading}
-                        />
-                      </div>
-                    ))}
-                  </div>
+                <p className="text-xs font-semibold text-gray-700 mb-2">
+                  Anonymized PCA Features (V1–V28)
+                </p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2.5">
+                  {PCA_FEATURES.map((f) => (
+                    <div key={f}>
+                      <label htmlFor={`cmp-${f}`} className="block text-[11px] font-medium text-gray-700 mb-0.5">
+                        {f}
+                      </label>
+                      <input
+                        id={`cmp-${f}`}
+                        type="number"
+                        step="any"
+                        value={formData[f]}
+                        onChange={(e) => handleManualChange(f, e.target.value)}
+                        className={`w-full px-2 py-1 text-xs border rounded ${
+                          validationErrors[f] ? 'border-red-500 ring-1 ring-red-500' : 'border-gray-300'
+                        }`}
+                      />
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
           )}
 
-          {/* Error Message */}
           {error && (
-            <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-              <div className="flex gap-2">
-                <AlertTriangle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
-                <p className="text-sm text-red-800">{error}</p>
-              </div>
+            <div className="bg-red-50 border border-red-200 rounded-lg p-3.5 flex items-start gap-2.5">
+              <AlertCircle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
+              <p className="text-sm text-red-800">{error}</p>
             </div>
           )}
 
-          {/* Submit Button */}
           <div className="flex justify-end">
             <button
               type="submit"
-              disabled={loading}
-              className="px-8 py-3 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
+              disabled={loading || (inputMode === 'sample' && !samplesState.available)}
+              className="btn btn-primary px-6 py-2.5 font-semibold flex items-center gap-2"
             >
-              <GitCompare className="w-5 h-5" />
-              {loading ? 'Comparing Models...' : 'Compare Both Models'}
+              <GitCompare className="w-4 h-4" />
+              {loading ? 'Comparing Models...' : 'Compare Models'}
             </button>
           </div>
         </form>
       </Card>
 
-      {/* Loading State */}
       {loading && (
         <Card>
-          <div className="text-center py-12">
-            <LoadingSpinner />
-            <p className="mt-4 text-sm text-gray-600">Running predictions with both models...</p>
-          </div>
+          <LoadingSpinner text="Running side-by-side comparison..." />
         </Card>
       )}
 
-      {/* Results */}
-      {v1Result && v2Result && !loading && (
+      {comparison && v1 && v2 && !loading && (
         <div className="space-y-6">
-          {/* Model Results Grid */}
+          {/* Side-by-side Model Results */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {renderModelResult(v1Result, 'v1')}
-            {renderModelResult(v2Result, 'v2')}
+            {renderModelCard(v1, 'v1')}
+            {renderModelCard(v2, 'v2')}
           </div>
 
-          {/* Comparison Analysis */}
-          {comparison && (
-            <Card>
-              <div className="space-y-6">
-                <div className="flex items-center gap-2 pb-4 border-b border-gray-200">
-                  <TrendingUp className="w-6 h-6 text-blue-600" />
-                  <h3 className="text-xl font-bold text-gray-900">Comparison Analysis</h3>
+          {/* Comparison Summary */}
+          <Card title="Comparison Summary" subtitle="Side-by-side agreement and delta breakdown">
+            <div className="space-y-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                <div
+                  className={`p-3.5 rounded-lg border ${
+                    comparison.models_agree
+                      ? 'bg-green-50 border-green-200'
+                      : 'bg-red-50 border-red-200'
+                  }`}
+                >
+                  <p className="text-xs font-medium text-gray-600">Classification Agreement</p>
+                  <p className="text-lg font-bold text-gray-900 mt-1">
+                    {comparison.models_agree ? 'Agree' : 'Disagree'}
+                  </p>
+                  <p className="text-xs text-gray-600 mt-0.5">
+                    V1: {v1.classification} · V2: {v2.classification}
+                  </p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  {/* Classification Agreement */}
-                  <div className={`p-4 rounded-lg border-2 ${
-                    comparison.agreementClass 
-                      ? 'bg-green-50 border-green-300' 
-                      : 'bg-red-50 border-red-300'
-                  }`}>
-                    <p className="text-sm font-medium text-gray-700 mb-1">Classification</p>
-                    <p className="text-2xl font-bold mb-1">
-                      {comparison.agreementClass ? '✓ Agree' : '✗ Disagree'}
-                    </p>
-                    {!comparison.agreementClass && (
-                      <p className="text-xs text-gray-600">
-                        V1: {v1Result.classification}, V2: {v2Result.classification}
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Risk Agreement */}
-                  <div className={`p-4 rounded-lg border-2 ${
-                    comparison.agreementRisk 
-                      ? 'bg-green-50 border-green-300' 
-                      : 'bg-yellow-50 border-yellow-300'
-                  }`}>
-                    <p className="text-sm font-medium text-gray-700 mb-1">Risk Tier</p>
-                    <p className="text-2xl font-bold mb-1">
-                      {comparison.agreementRisk ? '✓ Agree' : '⚠ Disagree'}
-                    </p>
-                    {!comparison.agreementRisk && (
-                      <p className="text-xs text-gray-600">
-                        V1: {v1Result.risk_tier}, V2: {v2Result.risk_tier}
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Probability Difference */}
-                  <div className="p-4 rounded-lg border-2 bg-blue-50 border-blue-300">
-                    <p className="text-sm font-medium text-gray-700 mb-1">Probability Δ</p>
-                    <p className="text-2xl font-bold mb-1">
-                      {(comparison.probDiff * 100).toFixed(2)}%
-                    </p>
-                    <p className="text-xs text-gray-600">
-                      {comparison.probDiff < 0.05 ? 'Very similar' : 
-                       comparison.probDiff < 0.15 ? 'Moderate diff' : 
-                       'Significant diff'}
-                    </p>
-                  </div>
-
-                  {/* Faster Model */}
-                  <div className="p-4 rounded-lg border-2 bg-purple-50 border-purple-300">
-                    <p className="text-sm font-medium text-gray-700 mb-1 flex items-center gap-1">
-                      <Zap className="w-4 h-4" />
-                      Faster Model
-                    </p>
-                    <p className="text-2xl font-bold mb-1">
-                      {comparison.faster.toUpperCase()}
-                    </p>
-                    <p className="text-xs text-gray-600">
-                      {comparison.latencyDiff.toFixed(1)} ms faster
-                    </p>
-                  </div>
+                <div
+                  className={`p-3.5 rounded-lg border ${
+                    v1.risk_tier === v2.risk_tier
+                      ? 'bg-green-50 border-green-200'
+                      : 'bg-yellow-50 border-yellow-200'
+                  }`}
+                >
+                  <p className="text-xs font-medium text-gray-600">Risk-Tier Agreement</p>
+                  <p className="text-lg font-bold text-gray-900 mt-1">
+                    {v1.risk_tier === v2.risk_tier ? 'Agree' : 'Differ'}
+                  </p>
+                  <p className="text-xs text-gray-600 mt-0.5">
+                    V1: {v1.risk_tier} · V2: {v2.risk_tier}
+                  </p>
                 </div>
 
-                {/* Recommendation */}
-                <div className="pt-4 border-t border-gray-200">
-                  <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
-                    <div className="flex gap-3">
-                      <Info className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
-                      <div>
-                        <p className="font-semibold text-gray-900 mb-2">Recommendation</p>
-                        <p className="text-sm text-gray-700">
-                          {comparison.agreementClass && comparison.agreementRisk ? (
-                            <>
-                              <strong>Strong Agreement:</strong> Both models agree on classification and risk. 
-                              {comparison.faster === 'v1' ? ' V1 is faster' : ' V2 is faster'} by {comparison.latencyDiff.toFixed(1)}ms. 
-                              Consider using the faster model for production workloads.
-                            </>
-                          ) : !comparison.agreementClass ? (
-                            <>
-                              <strong>Classification Disagreement:</strong> Models disagree on fraud classification. 
-                              This suggests the transaction is near a decision boundary (V1 uses 15% threshold, V2 uses 50%). 
-                              Manual review recommended. V1 is more sensitive (catches more fraud), V2 is more balanced.
-                            </>
-                          ) : (
-                            <>
-                              <strong>Risk Disagreement:</strong> Models agree on classification but differ on risk tier. 
-                              Consider your risk tolerance when choosing a model. Use V1 for higher sensitivity or V2 for balanced approach.
-                            </>
-                          )}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
+                <div className="p-3.5 rounded-lg border bg-blue-50 border-blue-200">
+                  <p className="text-xs font-medium text-gray-600">Probability Difference</p>
+                  <p className="text-lg font-bold font-mono text-gray-900 mt-1">
+                    {(comparison.probability_difference * 100).toFixed(4)}%
+                  </p>
+                  <p className="text-xs text-gray-600 mt-0.5">
+                    Higher score: {comparison.higher_risk_model.toUpperCase()}
+                  </p>
                 </div>
 
-                {/* Model Thresholds Explanation */}
-                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                  <h4 className="font-semibold text-gray-900 mb-2">Understanding Threshold Differences</h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-gray-700">
-                    <div>
-                      <strong>V1 (XGBoost) - Threshold: 15%</strong>
-                      <p className="mt-1">More sensitive. Flags transactions as fraud if probability ≥ 15%. Better for catching potential fraud but may have more false positives.</p>
-                    </div>
-                    <div>
-                      <strong>V2 (LightGBM) - Threshold: 50%</strong>
-                      <p className="mt-1">More balanced. Requires 50%+ probability to flag fraud. Better precision but may miss some borderline cases.</p>
-                    </div>
-                  </div>
+                <div className="p-3.5 rounded-lg border bg-gray-50 border-gray-200">
+                  <p className="text-xs font-medium text-gray-600">Threshold Difference</p>
+                  <p className="text-lg font-bold font-mono text-gray-900 mt-1">
+                    {(Math.abs(v2.threshold_used - v1.threshold_used) * 100).toFixed(0)} pts
+                  </p>
+                  <p className="text-xs text-gray-600 mt-0.5">V1: 0.15 vs V2: 0.50</p>
+                </div>
+
+                <div className="p-3.5 rounded-lg border bg-purple-50 border-purple-200">
+                  <p className="text-xs font-medium text-gray-600 flex items-center gap-1">
+                    <Zap className="w-3.5 h-3.5" />
+                    Latency Comparison
+                  </p>
+                  <p className="text-base font-bold text-gray-900 mt-1">
+                    {renderLatencySummary()}
+                  </p>
+                  <p className="text-xs text-gray-600 mt-0.5">
+                    Total: {(comparison.total_latency_ms || 0).toFixed(2)} ms
+                  </p>
                 </div>
               </div>
-            </Card>
-          )}
-        </div>
-      )}
 
-      {/* Empty State */}
-      {!loading && !v1Result && !v2Result && (
-        <Card>
-          <div className="text-center py-12 text-gray-400">
-            <GitCompare className="w-16 h-16 mx-auto mb-4 opacity-50" />
-            <p className="text-sm">No comparison yet</p>
-            <p className="text-xs mt-1">
-              {mode === 'sample' ? 'Select a sample and click Compare' : 'Enter all features and click Compare'}
-            </p>
-          </div>
-        </Card>
+              {/* Neutral Explanation */}
+              <div className="p-4 rounded-lg bg-gray-50 border border-gray-200 flex items-start gap-3">
+                <TrendingUp className="w-5 h-5 text-primary-600 flex-shrink-0 mt-0.5" />
+                <div className="text-xs text-gray-700 leading-relaxed space-y-1">
+                  <p className="font-semibold text-gray-900">Interpretation Note</p>
+                  {comparison.models_agree ? (
+                    <p>
+                      Both models reach the same classification (
+                      <strong>{v1.classification.toUpperCase()}</strong>) on this single transaction.
+                      Because single transactions cannot establish overall model superiority, refer
+                      to Phase 8.5 benchmark evaluations when deciding between fraud-capture (V1) and
+                      false-alarm reduction (V2).
+                    </p>
+                  ) : (
+                    <p>
+                      V1 ({v1.classification}, prob {(v1.fraud_probability * 100).toFixed(2)}% at
+                      threshold 15%) and V2 ({v2.classification}, prob{' '}
+                      {(v2.fraud_probability * 100).toFixed(2)}% at threshold 50%) disagree on this
+                      transaction. Disagreement typically reflects either differing decision thresholds
+                      (0.15 vs. 0.50) or V2&apos;s engineered feature pipeline response. Manual review
+                      is recommended for borderline cases rather than assuming one model is always
+                      correct.
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          </Card>
+        </div>
       )}
     </div>
   );

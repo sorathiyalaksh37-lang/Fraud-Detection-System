@@ -170,6 +170,9 @@ def get_monitoring_summary(db: Session) -> Dict:
     }
 
 
+MINIMUM_DRIFT_SAMPLES = 30
+
+
 def calculate_drift(
     db: Session,
     baseline_bins: Dict[str, List[Tuple[float, float]]],
@@ -179,76 +182,83 @@ def calculate_drift(
     """
     Calculate drift metrics using Population Stability Index (PSI).
     
-    Compares recent predictions against baseline distribution.
-    Currently simplified - returns placeholder metrics.
-    Full implementation would bin features and compute PSI.
-    
-    Args:
-        db: SQLAlchemy session
-        baseline_bins: Dictionary of feature -> list of bin edges
-        baseline_counts: Dictionary of feature -> list of baseline percentages
-        window_hours: Time window for comparison (default 24 hours)
-        
-    Returns:
-        Dictionary with drift metrics:
-        - baseline: Description of baseline dataset
-        - comparison_window: Time window description
-        - total_predictions: Number of predictions in window
-        - drift_metrics: List of per-feature PSI metrics
-        - overall_status: 'stable', 'moderate', or 'significant'
-        
-    Example:
-        drift = calculate_drift(
-            db=db,
-            baseline_bins={"Amount": [(0, 10), (10, 50), (50, 100), (100, inf)]},
-            baseline_counts={"Amount": [0.3, 0.4, 0.2, 0.1]},
-            window_hours=24
-        )
+    Never fabricates placeholder PSI scores:
+    - If no explicit reference baseline is supplied, reports 'baseline_not_configured'.
+    - If fewer than MINIMUM_DRIFT_SAMPLES predictions exist in window, reports 'insufficient_data'.
+    - Only returns PSI metrics ('available') when both valid baseline bins/counts
+      and sufficient recent predictions exist.
     """
-    # Get predictions in time window
     cutoff_time = datetime.utcnow() - timedelta(hours=window_hours)
     recent_predictions = db.query(PredictionLog).filter(
         PredictionLog.timestamp_utc >= cutoff_time
     ).all()
     
     total_recent = len(recent_predictions)
+    baseline_configured = bool(baseline_bins and baseline_counts)
     
-    if total_recent == 0:
+    if not baseline_configured:
         return {
-            "baseline": "Development training set",
+            "baseline": "Not configured (no reference distribution loaded)",
             "comparison_window": f"Last {window_hours} hours",
-            "total_predictions": 0,
+            "total_predictions": total_recent,
             "drift_metrics": [],
-            "overall_status": "stable"
+            "overall_status": "stable",
+            "drift_state": "baseline_not_configured",
+            "baseline_configured": False,
+            "minimum_samples_required": MINIMUM_DRIFT_SAMPLES,
+            "status_message": (
+                "No verified feature reference baseline is configured on this server. "
+                "PSI drift metrics will appear once a reference baseline distribution is loaded."
+            ),
         }
     
-    # Simplified drift metrics (placeholder)
-    # In full implementation, would bin Amount, Time, and V-features
+    if total_recent < MINIMUM_DRIFT_SAMPLES:
+        return {
+            "baseline": "Configured reference distribution",
+            "comparison_window": f"Last {window_hours} hours",
+            "total_predictions": total_recent,
+            "drift_metrics": [],
+            "overall_status": "stable",
+            "drift_state": "insufficient_data",
+            "baseline_configured": True,
+            "minimum_samples_required": MINIMUM_DRIFT_SAMPLES,
+            "status_message": (
+                f"Found {total_recent} prediction(s) in the last {window_hours} hours. "
+                f"At least {MINIMUM_DRIFT_SAMPLES} predictions are required to compute reliable PSI."
+            ),
+        }
+    
     drift_metrics = []
     
-    # Amount drift (simplified - just check if distribution changed)
-    amounts = [p.amount for p in recent_predictions]
-    amount_psi = 0.05  # Placeholder - would calculate actual PSI
+    if "Amount" in baseline_bins and "Amount" in baseline_counts:
+        amount_edges = [baseline_bins["Amount"][0][0]] + [b[1] for b in baseline_bins["Amount"]]
+        amount_expected = baseline_counts["Amount"]
+        amounts = np.array([float(p.amount) for p in recent_predictions], dtype=float)
+        amount_hist, _ = np.histogram(amounts, bins=amount_edges)
+        amount_actual = (amount_hist / max(amount_hist.sum(), 1)).tolist()
+        amount_psi = max(0.0, calculate_psi(amount_expected, amount_actual))
+        drift_metrics.append({
+            "feature": "Amount",
+            "psi_value": round(amount_psi, 6),
+            "status": classify_psi_status(amount_psi)
+        })
     
-    drift_metrics.append({
-        "feature": "Amount",
-        "psi_value": amount_psi,
-        "status": classify_psi_status(amount_psi)
-    })
+    if "FraudProbability" in baseline_bins and "FraudProbability" in baseline_counts:
+        prob_edges = [baseline_bins["FraudProbability"][0][0]] + [
+            b[1] for b in baseline_bins["FraudProbability"]
+        ]
+        prob_expected = baseline_counts["FraudProbability"]
+        fraud_probs = np.array([float(p.fraud_probability) for p in recent_predictions], dtype=float)
+        prob_hist, _ = np.histogram(np.clip(fraud_probs, 0.0, 1.0), bins=prob_edges)
+        prob_actual = (prob_hist / max(prob_hist.sum(), 1)).tolist()
+        prob_psi = max(0.0, calculate_psi(prob_expected, prob_actual))
+        drift_metrics.append({
+            "feature": "FraudProbability",
+            "psi_value": round(prob_psi, 6),
+            "status": classify_psi_status(prob_psi)
+        })
     
-    # Fraud probability drift
-    fraud_probs = [p.fraud_probability for p in recent_predictions]
-    avg_prob = np.mean(fraud_probs)
-    prob_psi = 0.08  # Placeholder
-    
-    drift_metrics.append({
-        "feature": "FraudProbability",
-        "psi_value": prob_psi,
-        "status": classify_psi_status(prob_psi)
-    })
-    
-    # Determine overall status
-    max_psi = max([m["psi_value"] for m in drift_metrics])
+    max_psi = max((m["psi_value"] for m in drift_metrics), default=0.0)
     overall_status = classify_psi_status(max_psi)
     
     return {
@@ -256,5 +266,9 @@ def calculate_drift(
         "comparison_window": f"Last {window_hours} hours",
         "total_predictions": total_recent,
         "drift_metrics": drift_metrics,
-        "overall_status": overall_status
+        "overall_status": overall_status,
+        "drift_state": "available" if drift_metrics else "baseline_not_configured",
+        "baseline_configured": True,
+        "minimum_samples_required": MINIMUM_DRIFT_SAMPLES,
+        "status_message": "Actual PSI drift measurements computed against configured reference baseline.",
     }

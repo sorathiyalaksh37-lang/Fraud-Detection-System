@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
-import { Menu, Wifi, WifiOff, AlertCircle, RefreshCw, Server, Database, Cpu } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Menu, Wifi, WifiOff, AlertCircle, RefreshCw, Server, Database, Cpu, HelpCircle } from 'lucide-react';
 import * as fraudApi from '../../services/fraudApi';
 
-const Topbar = ({ onMenuClick, currentPage }) => {
+const Topbar = ({ onMenuClick, currentPage, subtitle }) => {
   const [healthData, setHealthData] = useState(null);
   const [readinessData, setReadinessData] = useState(null);
   const [modelsData, setModelsData] = useState(null);
@@ -66,20 +67,39 @@ const Topbar = ({ onMenuClick, currentPage }) => {
     <header className="bg-white border-b border-gray-200 sticky top-0 z-30">
       <div className="px-4 sm:px-6 lg:px-8 py-4">
         <div className="flex items-center justify-between">
-          <div className="flex items-center">
+          <div className="flex items-center min-w-0 pr-3">
             <button
               onClick={onMenuClick}
-              className="lg:hidden p-2 rounded-md text-gray-600 hover:text-gray-900 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="lg:hidden p-2 rounded-md text-gray-600 hover:text-gray-900 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-primary-500 flex-shrink-0"
               aria-label="Toggle menu"
             >
               <Menu className="w-6 h-6" />
             </button>
-            <h2 className="ml-4 lg:ml-0 text-xl font-semibold text-gray-900">
-              {currentPage}
-            </h2>
+            <div className="ml-3 lg:ml-0 min-w-0">
+              <div className="flex items-center gap-2">
+                <h2 className="text-lg sm:text-xl font-bold text-gray-900 truncate">
+                  {currentPage}
+                </h2>
+                <span className="hidden md:inline-block text-xs text-gray-400">·</span>
+                <span className="hidden md:inline-block text-xs font-medium text-gray-500 truncate">
+                  FraudGuard — Intelligent Financial Fraud Detection System
+                </span>
+              </div>
+              {subtitle && (
+                <p className="text-xs sm:text-sm text-gray-500 truncate mt-0.5">{subtitle}</p>
+              )}
+            </div>
           </div>
 
-          <div className="flex items-center space-x-3">
+          <div className="flex items-center space-x-2 flex-shrink-0">
+            <Link
+              to="/help"
+              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors"
+              title="Open Help & Guide"
+            >
+              <HelpCircle className="w-4 h-4 text-primary-600" />
+              <span>Help</span>
+            </Link>
             {/* Status Indicator */}
             <div className="relative">
               <button

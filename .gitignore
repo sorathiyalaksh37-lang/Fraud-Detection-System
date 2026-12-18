@@ -74,9 +74,10 @@ frontend/build/
 .AppleDouble
 .LSOverride
 
-# Data files (large datasets)
+# Data files (large datasets & intermediate local pickles)
 data/raw/*.csv
 data/processed/*.csv
+data/processed/*.pkl
 
 # Model artifacts are tracked
 # artifacts/ folder is intentionally included

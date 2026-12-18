@@ -434,6 +434,34 @@ class TestMonitoringEndpoints:
         
         data = response.json()
         assert "72 hours" in data["comparison_window"]
+        assert data["drift_state"] in [
+            "baseline_not_configured",
+            "insufficient_data",
+            "available",
+            "unavailable",
+        ]
+
+
+class TestSamplesEndpoint:
+    """Test verified historical samples endpoint."""
+
+    def test_get_verified_samples(self):
+        """Ensure verified sample endpoint returns valid 30-feature payload without crashing."""
+        response = client.get("/api/v1/samples")
+        assert response.status_code == 200
+        data = response.json()
+        assert "available" in data
+        assert "samples" in data
+        assert isinstance(data["samples"], list)
+
+        if data["available"]:
+            assert len(data["samples"]) >= 1
+            first = data["samples"][0]
+            assert "id" in first
+            assert "features" in first
+            assert len(first["features"]) == 30
+            pred_resp = client.post("/api/v1/predict?model_version=v1", json=first["features"])
+            assert pred_resp.status_code == 200
 
 
 if __name__ == "__main__":

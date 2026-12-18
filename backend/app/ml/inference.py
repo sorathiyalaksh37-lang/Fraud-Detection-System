@@ -367,9 +367,14 @@ def compare_models(
         >>> print(comparison['models_agree'])
         False
     """
-    # Get predictions from both models
+    import time as _time
+    t1 = _time.perf_counter()
     v1_pred = predict_transaction(transaction, model_version="v1")
+    v1_pred["latency_ms"] = (_time.perf_counter() - t1) * 1000.0
+
+    t2 = _time.perf_counter()
     v2_pred = predict_transaction(transaction, model_version="v2")
+    v2_pred["latency_ms"] = (_time.perf_counter() - t2) * 1000.0
     
     # Compare
     models_agree = v1_pred["classification"] == v2_pred["classification"]

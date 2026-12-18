@@ -1,148 +1,101 @@
-import React, { useState } from 'react';
-import { Upload, Download, AlertCircle, CheckCircle, FileText } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import {
+  Upload,
+  Download,
+  AlertCircle,
+  CheckCircle,
+  FileText,
+  Layers,
+  Info,
+  Play,
+} from 'lucide-react';
 import Card from '../components/common/Card';
 import Badge from '../components/common/Badge';
 import LoadingSpinner from '../components/common/LoadingSpinner';
-import { predictBatch } from '../services/fraudApi';
+import { predictBatch, getVerifiedSamples } from '../services/fraudApi';
+import {
+  REQUIRED_FEATURES,
+  parseTransactionsCSV,
+  downloadCSVTemplate,
+} from '../data/sampleTransactions';
 
-const REQUIRED_COLUMNS = [
-  'Time',
-  'V1',
-  'V2',
-  'V3',
-  'V4',
-  'V5',
-  'V6',
-  'V7',
-  'V8',
-  'V9',
-  'V10',
-  'V11',
-  'V12',
-  'V13',
-  'V14',
-  'V15',
-  'V16',
-  'V17',
-  'V18',
-  'V19',
-  'V20',
-  'V21',
-  'V22',
-  'V23',
-  'V24',
-  'V25',
-  'V26',
-  'V27',
-  'V28',
-  'Amount',
+const WORKFLOW_STEPS = [
+  { num: 1, label: 'Template' },
+  { num: 2, label: 'Columns' },
+  { num: 3, label: 'Upload CSV' },
+  { num: 4, label: 'Preview' },
+  { num: 5, label: 'Validate' },
+  { num: 6, label: 'Select Model' },
+  { num: 7, label: 'Run Analysis' },
+  { num: 8, label: 'Review' },
+  { num: 9, label: 'Export' },
 ];
 
 const BatchPrediction = () => {
+  const [samples, setSamples] = useState([]);
   const [file, setFile] = useState(null);
+  const [parsedRows, setParsedRows] = useState(null);
+  const [parseError, setParseError] = useState(null);
   const [modelVersion, setModelVersion] = useState('v1');
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
-  const [parseError, setParseError] = useState(null);
+  const [showColumns, setShowColumns] = useState(false);
 
-  const parseCSV = (text) => {
-    const lines = text.trim().split('\n');
-    if (lines.length < 2) {
-      throw new Error('CSV file must contain at least a header and one data row');
-    }
-
-    const headers = lines[0].split(',').map((h) => h.trim());
-
-    // Validate headers
-    const missingColumns = REQUIRED_COLUMNS.filter((col) => !headers.includes(col));
-    if (missingColumns.length > 0) {
-      throw new Error(`Missing required columns: ${missingColumns.join(', ')}`);
-    }
-
-    // Parse data rows
-    const transactions = [];
-    for (let i = 1; i < lines.length; i++) {
-      const values = lines[i].split(',');
-      if (values.length !== headers.length) {
-        throw new Error(`Row ${i} has incorrect number of columns`);
-      }
-
-      const transaction = {};
-      headers.forEach((header, index) => {
-        if (REQUIRED_COLUMNS.includes(header)) {
-          const value = parseFloat(values[index]);
-          if (isNaN(value)) {
-            throw new Error(`Invalid numeric value for ${header} in row ${i}`);
-          }
-          if (!isFinite(value)) {
-            throw new Error(`Non-finite value for ${header} in row ${i}`);
-          }
-          if (header === 'Time' && value < 0) {
-            throw new Error(`Negative Time value in row ${i}`);
-          }
-          if (header === 'Amount' && value < 0) {
-            throw new Error(`Negative Amount value in row ${i}`);
-          }
-          transaction[header] = value;
+  useEffect(() => {
+    let active = true;
+    getVerifiedSamples()
+      .then((res) => {
+        if (active && res.available && Array.isArray(res.samples)) {
+          setSamples(res.samples);
         }
-      });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
-      transactions.push(transaction);
-    }
+  const handleFileChange = async (e) => {
+    const selectedFile = e.target.files?.[0];
+    if (!selectedFile) return;
 
-    if (transactions.length > 1000) {
-      throw new Error(`Too many transactions (${transactions.length}). Maximum is 1000.`);
-    }
+    setResult(null);
+    setError(null);
+    setParseError(null);
+    setParsedRows(null);
 
-    return transactions;
-  };
-
-  const handleFileChange = (e) => {
-    const selectedFile = e.target.files[0];
-    if (!selectedFile) {
-      return;
-    }
-
-    if (!selectedFile.name.endsWith('.csv')) {
-      setParseError('Please select a CSV file');
+    if (!selectedFile.name.toLowerCase().endsWith('.csv')) {
       setFile(null);
+      setParseError('Please upload a file with a .csv extension.');
       return;
     }
 
     setFile(selectedFile);
-    setParseError(null);
-    setError(null);
-    setResult(null);
+    try {
+      const text = await selectedFile.text();
+      const rows = parseTransactionsCSV(text, { maxRows: 1000 });
+      setParsedRows(rows);
+    } catch (err) {
+      setParseError(err.message || 'CSV validation failed.');
+    }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-
-    if (!file) {
-      setError('Please select a CSV file');
+    if (!parsedRows || parsedRows.length === 0) {
+      setError('Upload and validate a valid CSV file before running batch analysis.');
       return;
     }
 
     setLoading(true);
     setError(null);
     setResult(null);
-    setParseError(null);
-
     try {
-      // Read and parse CSV
-      const text = await file.text();
-      const transactions = parseCSV(text);
-
-      // Send to API
-      const response = await predictBatch(transactions, modelVersion);
+      const response = await predictBatch(parsedRows, modelVersion);
       setResult(response);
     } catch (err) {
-      if (err.message && !err.response) {
-        setParseError(err.message);
-      } else {
-        setError(err.response?.data?.detail || err.message || 'Batch prediction failed');
-      }
+      setError(err.response?.data?.detail || err.message || 'Batch prediction request failed.');
     } finally {
       setLoading(false);
     }
@@ -150,9 +103,8 @@ const BatchPrediction = () => {
 
   const downloadResults = () => {
     if (!result) return;
-
-    // Create CSV content
     const headers = [
+      'row_number',
       'request_id',
       'fraud_probability',
       'classification',
@@ -163,8 +115,8 @@ const BatchPrediction = () => {
       'latency_ms',
       'prediction_timestamp',
     ];
-
-    const rows = result.predictions.map((pred) => [
+    const rows = result.predictions.map((pred, index) => [
+      index + 1,
       pred.request_id,
       pred.fraud_probability,
       pred.classification,
@@ -175,284 +127,361 @@ const BatchPrediction = () => {
       pred.latency_ms,
       pred.prediction_timestamp,
     ]);
-
-    const csvContent = [headers.join(','), ...rows.map((row) => row.join(','))].join('\n');
-
-    // Download
-    const blob = new Blob([csvContent], { type: 'text/csv' });
+    const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = window.URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `fraud_predictions_${result.batch_id}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `fraudguard_batch_${result.batch_id}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
     window.URL.revokeObjectURL(url);
   };
 
-  const downloadTemplate = () => {
-    const headers = REQUIRED_COLUMNS.join(',');
-    const sampleRow = [
-      '0.0',
-      '-1.36',
-      '-0.07',
-      '2.54',
-      '1.38',
-      '-0.34',
-      '0.46',
-      '0.24',
-      '0.10',
-      '0.36',
-      '0.09',
-      '-0.55',
-      '-0.62',
-      '-0.99',
-      '-0.31',
-      '1.47',
-      '-0.47',
-      '0.21',
-      '0.03',
-      '0.40',
-      '0.25',
-      '-0.02',
-      '0.28',
-      '-0.11',
-      '0.07',
-      '0.13',
-      '-0.19',
-      '0.13',
-      '-0.02',
-      '149.62',
-    ].join(',');
+  // Compute current guided step (1-9)
+  const activeStep = result
+    ? 8
+    : loading
+    ? 7
+    : parsedRows
+    ? 6
+    : parseError
+    ? 5
+    : 1;
 
-    const csvContent = `${headers}\n${sampleRow}`;
-    const blob = new Blob([csvContent], { type: 'text/csv' });
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'batch_template.csv';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    window.URL.revokeObjectURL(url);
-  };
+  const riskCounts = result
+    ? result.predictions.reduce(
+        (acc, p) => {
+          acc[p.risk_tier] = (acc[p.risk_tier] || 0) + 1;
+          return acc;
+        },
+        { low: 0, medium: 0, high: 0 }
+      )
+    : { low: 0, medium: 0, high: 0 };
 
   return (
     <div className="space-y-6">
-      {/* Instructions */}
+      {/* Page Title & Guided Progress */}
       <Card>
-        <div className="flex items-start">
-          <Upload className="w-5 h-5 text-primary-500 mt-0.5 mr-3 flex-shrink-0" />
-          <div className="flex-1">
-            <h3 className="text-sm font-medium text-gray-900">Batch Prediction</h3>
-            <p className="mt-1 text-sm text-gray-600">
-              Upload a CSV file with up to 1000 transactions. The file must contain all 30 required
-              features: Time, V1-V28, and Amount.
-            </p>
-            <button onClick={downloadTemplate} className="mt-2 btn btn-secondary text-sm">
-              <Download className="w-4 h-4 mr-2" />
-              Download Template
+        <div className="space-y-4">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            <div>
+              <h1 className="text-xl font-bold text-gray-900 flex items-center gap-2">
+                <Layers className="w-6 h-6 text-primary-600" />
+                Bulk Transaction Analysis
+              </h1>
+              <p className="text-sm text-gray-600 mt-1">
+                Upload a CSV containing multiple transactions and analyze them using your selected fraud detection model.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => downloadCSVTemplate(samples)}
+              className="btn btn-secondary text-sm inline-flex items-center gap-2 self-start md:self-auto"
+            >
+              <Download className="w-4 h-4" />
+              Step 1: Download CSV Template
             </button>
+          </div>
+
+          {/* 9-Step Progress Strip */}
+          <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-2 pt-3 border-t border-gray-100">
+            {WORKFLOW_STEPS.map((s) => {
+              const completed = s.num < activeStep || (s.num === 8 && Boolean(result));
+              const current = s.num === activeStep;
+              return (
+                <div
+                  key={s.num}
+                  className={`px-2 py-1.5 rounded-lg border text-center text-xs ${
+                    completed
+                      ? 'bg-green-50 border-green-200 text-green-800'
+                      : current
+                      ? 'bg-primary-50 border-primary-300 text-primary-800 font-semibold'
+                      : 'bg-gray-50 border-gray-200 text-gray-500'
+                  }`}
+                >
+                  <span className="font-mono font-bold">{s.num}.</span> {s.label}
+                </div>
+              );
+            })}
           </div>
         </div>
       </Card>
 
-      {/* Upload Form */}
-      <Card title="Upload CSV File" subtitle="Select model and upload transaction data">
+      {/* Step 2: Required Columns */}
+      <Card
+        title="Step 2: Understand Required Columns"
+        subtitle="Your CSV must include these exact 30 column names in numeric, finite format (max 1,000 rows)"
+        action={
+          <button
+            type="button"
+            onClick={() => setShowColumns(!showColumns)}
+            className="text-xs font-semibold text-primary-600 hover:text-primary-700"
+          >
+            {showColumns ? 'Hide column list' : 'Show all 30 columns'}
+          </button>
+        }
+      >
+        <div className="text-xs text-gray-600 flex items-start gap-2">
+          <Info className="w-4 h-4 text-blue-600 flex-shrink-0 mt-0.5" />
+          <span>
+            Required header columns: <strong>Time</strong> (&gt;= 0), <strong>V1–V28</strong>{' '}
+            (finite PCA numbers), and <strong>Amount</strong> (&gt;= 0). Invalid rows are never
+            silently dropped; row numbers and exact validation errors are reported immediately.
+          </span>
+        </div>
+        {showColumns && (
+          <div className="mt-4 grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-10 gap-2">
+            {REQUIRED_FEATURES.map((col) => (
+              <span
+                key={col}
+                className="text-xs font-mono bg-gray-100 text-gray-800 px-2 py-1 rounded text-center"
+              >
+                {col}
+              </span>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      {/* Steps 3–7: Upload, Preview, Validate, Model, Run */}
+      <Card
+        title="Steps 3–7: Upload, Preview, Validate & Run Analysis"
+        subtitle="Files are validated client-side before sending the ordered batch to the backend API"
+      >
         <form onSubmit={handleSubmit} className="space-y-6">
-          {/* Model Selection */}
+          {/* Step 3: File Dropzone */}
           <div>
-            <label className="label">Model Version</label>
+            <label className="label">Step 3: Upload CSV File</label>
+            <label
+              htmlFor="batch-csv-input"
+              className="mt-1 flex flex-col items-center justify-center px-6 py-7 border-2 border-dashed border-gray-300 rounded-xl hover:border-primary-400 cursor-pointer bg-gray-50/50 transition-colors"
+            >
+              <Upload className="w-10 h-10 text-gray-400 mb-2" />
+              <span className="text-sm font-semibold text-primary-600">
+                {file ? `Selected: ${file.name}` : 'Click to choose a CSV file'}
+              </span>
+              <span className="text-xs text-gray-500 mt-1">
+                Up to 1,000 rows · 30 columns required (Time, V1–V28, Amount)
+              </span>
+              <input
+                id="batch-csv-input"
+                type="file"
+                accept=".csv"
+                onChange={handleFileChange}
+                className="sr-only"
+                disabled={loading}
+              />
+            </label>
+          </div>
+
+          {/* Step 5: Validation Feedback */}
+          {parseError && (
+            <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-start gap-3">
+              <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
+              <div>
+                <h4 className="text-sm font-semibold text-red-900">
+                  Step 5 Validation Failed (No rows skipped)
+                </h4>
+                <p className="text-sm text-red-800 mt-0.5">{parseError}</p>
+              </div>
+            </div>
+          )}
+
+          {parsedRows && !parseError && (
+            <>
+              <div className="bg-green-50 border border-green-200 rounded-lg p-4 flex items-start gap-3">
+                <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
+                <div className="text-sm text-green-900">
+                  <p className="font-semibold">
+                    Step 5 Validation Passed — {parsedRows.length.toLocaleString()} valid
+                    transaction(s) ready
+                  </p>
+                  <p className="text-xs text-green-800 mt-0.5">
+                    All 30 columns verified numeric & finite, Time &gt;= 0, Amount &gt;= 0, and original row ordering preserved.
+                  </p>
+                </div>
+              </div>
+
+              {/* Step 4: Preview Table */}
+              <div>
+                <h4 className="text-sm font-semibold text-gray-900 mb-2 flex items-center gap-2">
+                  <FileText className="w-4 h-4 text-gray-500" />
+                  Step 4: Preview Records (First {Math.min(parsedRows.length, 5)} of {parsedRows.length})
+                </h4>
+                <div className="overflow-x-auto border border-gray-200 rounded-lg">
+                  <table className="min-w-full divide-y divide-gray-200 text-xs">
+                    <thead className="bg-gray-50">
+                      <tr>
+                        <th className="px-3 py-2 text-left font-medium text-gray-500">Row #</th>
+                        <th className="px-3 py-2 text-left font-medium text-gray-500">Time (s)</th>
+                        <th className="px-3 py-2 text-left font-medium text-gray-500">Amount (€)</th>
+                        <th className="px-3 py-2 text-left font-medium text-gray-500">V1</th>
+                        <th className="px-3 py-2 text-left font-medium text-gray-500">V2</th>
+                        <th className="px-3 py-2 text-left font-medium text-gray-500">V14</th>
+                        <th className="px-3 py-2 text-left font-medium text-gray-500">V17</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100 bg-white">
+                      {parsedRows.slice(0, 5).map((row, idx) => (
+                        <tr key={idx}>
+                          <td className="px-3 py-2 font-mono text-gray-700">{idx + 1}</td>
+                          <td className="px-3 py-2 font-mono text-gray-700">{row.Time}</td>
+                          <td className="px-3 py-2 font-semibold text-gray-900">
+                            €{row.Amount.toFixed(2)}
+                          </td>
+                          <td className="px-3 py-2 font-mono text-gray-600">{row.V1.toFixed(4)}</td>
+                          <td className="px-3 py-2 font-mono text-gray-600">{row.V2.toFixed(4)}</td>
+                          <td className="px-3 py-2 font-mono text-gray-600">{row.V14.toFixed(4)}</td>
+                          <td className="px-3 py-2 font-mono text-gray-600">{row.V17.toFixed(4)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* Step 6: Model Selection */}
+          <div>
+            <label htmlFor="batch-model-select" className="label">
+              Step 6: Select Model Version
+            </label>
             <select
+              id="batch-model-select"
               value={modelVersion}
               onChange={(e) => setModelVersion(e.target.value)}
-              className="input"
+              className="input bg-white"
               disabled={loading}
             >
-              <option value="v1">Version 1 (XGBoost, threshold 0.15)</option>
-              <option value="v2">Version 2 (LightGBM, threshold 0.50)</option>
+              <option value="v1">Version 1 — XGBoost (Threshold 0.15, fraud-capture baseline)</option>
+              <option value="v2">Version 2 — LightGBM (Threshold 0.50, false-alarm reduction)</option>
             </select>
           </div>
 
-          {/* File Upload */}
-          <div>
-            <label className="label">CSV File</label>
-            <div className="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-lg hover:border-primary-400 transition-colors">
-              <div className="space-y-1 text-center">
-                <FileText className="mx-auto h-12 w-12 text-gray-400" />
-                <div className="flex text-sm text-gray-600">
-                  <label
-                    htmlFor="file-upload"
-                    className="relative cursor-pointer bg-white rounded-md font-medium text-primary-600 hover:text-primary-500 focus-within:outline-none focus-within:ring-2 focus-within:ring-offset-2 focus-within:ring-primary-500"
-                  >
-                    <span>Upload a file</span>
-                    <input
-                      id="file-upload"
-                      name="file-upload"
-                      type="file"
-                      accept=".csv"
-                      className="sr-only"
-                      onChange={handleFileChange}
-                      disabled={loading}
-                    />
-                  </label>
-                  <p className="pl-1">or drag and drop</p>
-                </div>
-                <p className="text-xs text-gray-500">CSV file up to 1000 transactions</p>
-              </div>
-            </div>
-            {file && (
-              <p className="mt-2 text-sm text-gray-600">
-                Selected: <span className="font-medium">{file.name}</span>
-              </p>
-            )}
-          </div>
-
-          {/* Parse Error */}
-          {parseError && (
-            <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-              <div className="flex">
-                <AlertCircle className="w-5 h-5 text-red-500 mr-2 flex-shrink-0" />
-                <div>
-                  <h4 className="text-sm font-medium text-red-800">CSV Validation Error</h4>
-                  <p className="text-sm text-red-700 mt-1">{parseError}</p>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* API Error */}
           {error && (
-            <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-              <div className="flex">
-                <AlertCircle className="w-5 h-5 text-red-500 mr-2" />
-                <p className="text-sm text-red-800">{error}</p>
-              </div>
+            <div className="bg-red-50 border border-red-200 rounded-lg p-3.5 flex items-start gap-2">
+              <AlertCircle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
+              <p className="text-sm text-red-800">{error}</p>
             </div>
           )}
 
-          {/* Submit Button */}
+          {/* Step 7: Submit */}
           <div className="flex justify-end">
             <button
               type="submit"
-              disabled={loading || !file}
-              className="btn btn-primary"
+              disabled={loading || !parsedRows || Boolean(parseError)}
+              className="btn btn-primary px-6 py-2.5 font-semibold inline-flex items-center gap-2"
             >
-              {loading ? 'Processing...' : 'Predict Batch'}
+              <Play className="w-4 h-4" />
+              {loading ? 'Running Batch Analysis...' : 'Step 7: Run Fraud Detection'}
             </button>
           </div>
         </form>
       </Card>
 
-      {/* Loading State */}
       {loading && (
         <Card>
-          <LoadingSpinner text="Processing batch predictions..." />
+          <LoadingSpinner text="Scoring batch transactions and persisting audit logs..." />
         </Card>
       )}
 
-      {/* Results */}
-      {result && (
-        <>
-          {/* Summary */}
+      {/* Steps 8 & 9: Results & Download */}
+      {result && !loading && (
+        <div className="space-y-6">
           <Card
-            title="Batch Results"
-            subtitle={`Batch ID: ${result.batch_id}`}
+            title="Step 8: Batch Analysis Summary"
+            subtitle={`Batch ID: ${result.batch_id} · Avg latency: ${result.avg_latency_ms.toFixed(2)} ms/row`}
             action={
-              <button onClick={downloadResults} className="btn btn-secondary text-sm">
-                <Download className="w-4 h-4 mr-2" />
-                Download Results
+              <button
+                type="button"
+                onClick={downloadResults}
+                className="btn btn-primary text-sm inline-flex items-center gap-2"
+              >
+                <Download className="w-4 h-4" />
+                Step 9: Download CSV Results
               </button>
             }
           >
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-              <div className="bg-gray-50 rounded-lg p-4">
-                <p className="text-sm text-gray-600">Total Transactions</p>
-                <p className="text-2xl font-bold text-gray-900 mt-1">
-                  {result.total_transactions}
-                </p>
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+              <div className="p-3.5 rounded-lg bg-gray-50 border border-gray-200">
+                <p className="text-xs text-gray-600">Total Transactions</p>
+                <p className="text-2xl font-bold text-gray-900 mt-1">{result.total_transactions}</p>
               </div>
-              <div className="bg-red-50 rounded-lg p-4">
-                <p className="text-sm text-gray-600">Fraud Detected</p>
-                <p className="text-2xl font-bold text-red-600 mt-1">{result.fraud_count}</p>
+              <div className="p-3.5 rounded-lg bg-red-50 border border-red-200">
+                <p className="text-xs text-red-700">Fraud Predictions</p>
+                <p className="text-2xl font-bold text-red-700 mt-1">{result.fraud_count}</p>
               </div>
-              <div className="bg-green-50 rounded-lg p-4">
-                <p className="text-sm text-gray-600">Genuine</p>
-                <p className="text-2xl font-bold text-green-600 mt-1">{result.genuine_count}</p>
+              <div className="p-3.5 rounded-lg bg-green-50 border border-green-200">
+                <p className="text-xs text-green-700">Genuine Predictions</p>
+                <p className="text-2xl font-bold text-green-700 mt-1">{result.genuine_count}</p>
               </div>
-              <div className="bg-primary-50 rounded-lg p-4">
-                <p className="text-sm text-gray-600">Avg Probability</p>
-                <p className="text-2xl font-bold text-primary-600 mt-1">
-                  {(result.avg_fraud_probability * 100).toFixed(2)}%
-                </p>
+              <div className="p-3.5 rounded-lg bg-green-50/60 border border-green-200">
+                <p className="text-xs text-gray-600">Low Risk (&lt;15%)</p>
+                <p className="text-2xl font-bold text-gray-900 mt-1">{riskCounts.low}</p>
               </div>
-            </div>
-
-            <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="text-sm">
-                <span className="text-gray-600">Average Latency:</span>
-                <span className="ml-2 font-semibold text-gray-900">
-                  {result.avg_latency_ms.toFixed(2)} ms
-                </span>
+              <div className="p-3.5 rounded-lg bg-yellow-50 border border-yellow-200">
+                <p className="text-xs text-yellow-800">Medium Risk (15–75%)</p>
+                <p className="text-2xl font-bold text-yellow-800 mt-1">{riskCounts.medium}</p>
               </div>
-              <div className="text-sm">
-                <span className="text-gray-600">Fraud Rate:</span>
-                <span className="ml-2 font-semibold text-gray-900">
-                  {((result.fraud_count / result.total_transactions) * 100).toFixed(2)}%
-                </span>
+              <div className="p-3.5 rounded-lg bg-red-50/60 border border-red-200">
+                <p className="text-xs text-red-800">High Risk (&gt;=75%)</p>
+                <p className="text-2xl font-bold text-red-800 mt-1">{riskCounts.high}</p>
               </div>
             </div>
           </Card>
 
-          {/* Individual Predictions */}
-          <Card title="Individual Predictions" subtitle="Detailed results for each transaction">
+          <Card
+            title="Transaction-Level Results"
+            subtitle="Preserves exact input CSV row order"
+          >
             <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-gray-200">
+              <table className="min-w-full divide-y divide-gray-200 text-sm">
                 <thead className="bg-gray-50">
                   <tr>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      #
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
+                      Row #
                     </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Probability
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Classification
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Risk Tier
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
                       Amount
                     </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
+                      Fraud Probability
+                    </th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
+                      Classification
+                    </th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
+                      Risk Tier
+                    </th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
                       Latency
                     </th>
                   </tr>
                 </thead>
-                <tbody className="bg-white divide-y divide-gray-200">
-                  {result.predictions.map((pred, index) => (
+                <tbody className="divide-y divide-gray-100 bg-white">
+                  {result.predictions.map((pred, idx) => (
                     <tr key={pred.request_id} className="hover:bg-gray-50">
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
-                        {index + 1}
+                      <td className="px-4 py-2.5 font-mono text-gray-700">{idx + 1}</td>
+                      <td className="px-4 py-2.5 font-medium text-gray-900">
+                        €{pred.amount.toFixed(2)}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">
+                      <td className="px-4 py-2.5 font-mono text-gray-900">
                         {(pred.fraud_probability * 100).toFixed(4)}%
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        {pred.classification === 'fraud' ? (
-                          <Badge variant="danger">Fraud</Badge>
-                        ) : (
-                          <Badge variant="success">Genuine</Badge>
-                        )}
+                      <td className="px-4 py-2.5">
+                        <Badge variant={pred.classification === 'fraud' ? 'danger' : 'success'} size="sm">
+                          {pred.classification.toUpperCase()}
+                        </Badge>
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        <Badge variant={pred.risk_tier}>{pred.risk_tier.toUpperCase()}</Badge>
+                      <td className="px-4 py-2.5">
+                        <Badge variant={pred.risk_tier} size="sm">
+                          {pred.risk_tier.toUpperCase()}
+                        </Badge>
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
-                        ${pred.amount.toFixed(2)}
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
+                      <td className="px-4 py-2.5 font-mono text-xs text-gray-500">
                         {pred.latency_ms.toFixed(2)} ms
                       </td>
                     </tr>
@@ -461,22 +490,8 @@ const BatchPrediction = () => {
               </table>
             </div>
           </Card>
-        </>
-      )}
-
-      {/* Required Columns */}
-      <Card title="Required CSV Columns" subtitle="All 30 columns must be present">
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6 gap-2">
-          {REQUIRED_COLUMNS.map((col) => (
-            <div
-              key={col}
-              className="text-xs font-mono bg-gray-100 text-gray-700 px-2 py-1 rounded"
-            >
-              {col}
-            </div>
-          ))}
         </div>
-      </Card>
+      )}
     </div>
   );
 };
